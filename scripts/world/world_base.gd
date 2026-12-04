@@ -28,6 +28,9 @@ var _hud: CanvasLayer
 var debug_area := false
 var toque: TouchControls
 var projetar: Callable   # mundo 2,5D: ponto do mundo → tela
+var batalha: BatalhaCampo        # luta no mapa em andamento (ou null)
+var selvagens: SelvagensMapa     # Fauns selvagens andando pelos biomas
+var foco_camera := Vector2.INF   # durante a luta a câmera olha entre os lutadores
 
 
 func _preparar_mundo(fundo: Texture2D) -> void:
@@ -168,6 +171,10 @@ func livre(p: Vector2) -> bool:
 func _physics_process(dt: float) -> void:
 	if jogador == null:
 		return
+	if batalha != null and batalha.ativa:
+		jogador.andando = false
+		_atualizar_prompt()
+		return
 	var dir := Vector2.ZERO
 	if not Game.bloqueado() and not _em_cena:
 		dir = Input.get_vector("mover_esq", "mover_dir", "mover_cima", "mover_baixo")
@@ -213,6 +220,11 @@ func _seguir(dt: float) -> void:
 func _interativo_proximo() -> Dictionary:
 	var melhor := {}
 	var md := INF
+	if selvagens:
+		var sv := selvagens.interativo()
+		if not sv.is_empty():
+			melhor = sv
+			md = jogador.position.distance_to(sv["pos"])
 	for it in interativos:
 		var ativo: bool = it["ativo"].call() if it.has("ativo") else true
 		if not ativo:
@@ -228,7 +240,7 @@ func _atualizar_prompt() -> void:
 	var sem_ui := Game.camada_ui().get_child_count() == 0
 	_obj_painel.visible = _obj_label.text != "" and sem_ui
 	_tab.visible = _tab_nome.text != "" and sem_ui
-	if Game.bloqueado() or _em_cena:
+	if Game.bloqueado() or _em_cena or (batalha != null and batalha.ativa):
 		_prompt.visible = false
 		if toque: toque.definir_acao("")
 		return
@@ -248,7 +260,7 @@ func _atualizar_prompt() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if Game.bloqueado() or _em_cena or jogador == null:
+	if Game.bloqueado() or _em_cena or jogador == null or (batalha != null and batalha.ativa):
 		return
 	if (e.is_action_pressed("interagir") or e.is_action_pressed("confirmar")) and not Game.recem_fechado():
 		var it := _interativo_proximo()
@@ -304,3 +316,48 @@ func mostrar_debug() -> void:
 		c.polygon = pts
 		c.color = Color(1, 0, 0, 0.3)
 		add_child(c)
+
+
+# ---------------- batalha no mapa ----------------
+func iniciar_batalha(a: Actor, dados: Dictionary) -> void:
+	if (batalha != null and batalha.ativa) or Game.bloqueado() or _em_cena or not is_instance_valid(a):
+		return
+	jogador.andando = false
+	batalha = BatalhaCampo.new()
+	batalha.name = "BatalhaCampo"
+	add_child(batalha)
+	batalha.iniciar(self, a, dados)
+	_hud_mapa(false)
+
+
+func fim_batalha() -> void:
+	batalha = null
+	_hud_mapa(true)
+
+
+## Esconde o HUD da exploração (objetivo, aba do bioma, minimapa) durante a luta.
+func _hud_mapa(v: bool) -> void:
+	var mm = get("minimapa")
+	for n in [_obj_painel, _tab, mm.get_parent() if mm else null]:
+		if n:
+			var ctl: CanvasItem = n
+			ctl.modulate.a = 1.0 if v else 0.0
+
+
+func tremer(v: float) -> void:
+	var m = get("m3d")
+	if m:
+		m.tremor = maxf(m.tremor, v)
+
+
+## Depois da ascensão o parceiro troca de arte no mapa.
+func trocar_forma_parceiro(forma: String) -> void:
+	if parceiro == null:
+		return
+	var tex := GameData.tex(AscensaoFX.arte_da_forma(Game.inicial_id, forma))
+	parceiro.espelhar_base = GameData.olha_esquerda(Game.inicial_id, forma)
+	parceiro.setup(tex, GameData.altura_faun(Game.inicial_id, altura_parceiro, forma))
+
+
+func aviso(txt: String) -> void:
+	DialogueBox.falar([{"quem": "narrador", "texto": txt}])

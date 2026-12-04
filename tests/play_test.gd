@@ -185,6 +185,9 @@ func _soltar() -> void:
 
 
 func _rodar() -> void:
+	# Este roteiro cobre o fluxo antigo (encontro no capim + cena de batalha por turnos).
+	# A batalha no mapa é testada em tests/mundo_previa.gd (luta=<bioma>).
+	GameData.config["encontros_capim"] = true
 	var ex: String = args.get("explorador", "gah")
 	var ini: String = args.get("inicial", "piglek")
 	var bio: String = args.get("bioma", "vale")

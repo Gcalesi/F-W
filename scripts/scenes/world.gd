@@ -97,6 +97,11 @@ func _ready() -> void:
 		m3d = Mundo3D.new()
 		add_child(m3d)
 		m3d.setup(self)
+	if Game.mundo_aberto():
+		selvagens = SelvagensMapa.new()
+		selvagens.name = "Selvagens"
+		add_child(selvagens)
+		selvagens.setup(self)
 	set_meta("tempo_carga", Time.get_ticks_msec() - _t0)
 	print("CARGA total ms=", Time.get_ticks_msec() - _t0)
 	if "--debug-area" in OS.get_cmdline_user_args():
@@ -1273,7 +1278,9 @@ func _process(_dt: float) -> void:
 	var bid := _bid(t.x, t.y)
 	if ch(t.x, t.y) == "\"" and bid != "cidade" and bid != "mar":
 		_farfalhar(t)
-		if _graca > 0:
+		if not bool(GameData.cfg("encontros_capim", true)):
+			pass
+		elif _graca > 0:
 			_graca -= 1
 		elif not _em_cena and not Game.bloqueado() and Game.rng.randf() < float(cfg_mapa["chance_por_passo"]):
 			Game.bioma_id = bid

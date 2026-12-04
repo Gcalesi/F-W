@@ -112,6 +112,15 @@ func _registrar_controles() -> void:
 	_acao("voltar", [KEY_ESCAPE, KEY_BACK])
 	_acao("faunpedia", [KEY_F, KEY_TAB])
 	_acao("historico", [KEY_H])
+	# batalha no mapa
+	_acao("atacar", [KEY_J])
+	_acao("esquivar", [KEY_K, KEY_SPACE])
+	_acao("hab_1", [KEY_1, KEY_U])
+	_acao("hab_2", [KEY_2, KEY_I])
+	_acao("hab_3", [KEY_3, KEY_O])
+	_acao("especial", [KEY_Q, KEY_L])
+	_acao("itens", [KEY_R])
+	_acao("fugir", [KEY_X])
 
 
 func _acao(nome: String, teclas: Array) -> void:

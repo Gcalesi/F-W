@@ -79,6 +79,88 @@ func _rodar() -> void:
 		await foto("nevoa_divisa")
 		get_tree().quit()
 		return
+	if args.has("luta"):
+		Game.tutorial_bioma_visto = true
+		Game.biomas_liberados = [args["luta"]]
+		if args.has("nivel"):
+			Game.membro(Game.inicial_id)["nivel"] = int(args["nivel"])
+		Game.aviso_mapa = ""
+		var pl: Vector2 = w.teleportar_bioma(args["luta"])
+		await esperar(0.6)
+		for sv in w.selvagens.lista:
+			sv["a"].queue_free()
+		w.selvagens.lista.clear()
+		var alvo_p := pl + Vector2(230, 40)
+		for k in 30:
+			if w.livre(alvo_p) and w._bid(floori(alvo_p.x / 64), floori(alvo_p.y / 64)) == args["luta"]:
+				break
+			alvo_p = pl + Vector2(230, 40).rotated(k * 0.4)
+		w.selvagens._criar(alvo_p, args["luta"])
+		var sd: Dictionary = w.selvagens.lista[0]
+		if args.has("selvagem"):
+			sd["id"] = args["selvagem"]
+			var ds2: Dictionary = GameData.faun(args["selvagem"])
+			sd["a"].espelhar_base = GameData.olha_esquerda(args["selvagem"])
+			sd["a"].setup(GameData.tex(ds2["arte"]), GameData.altura_faun(args["selvagem"], w.altura_parceiro))
+		sd["nivel"] = int(args.get("nivel_selvagem", "5"))
+		sd["agressivo"] = true
+		await esperar(1.0)
+		await foto("luta_00_mapa")
+		# o selvagem agressivo vem atrás do explorador
+		for k in 60:
+			await esperar(0.1)
+			if w.batalha != null:
+				break
+		if w.batalha == null:
+			w.iniciar_batalha(sd["a"], sd)
+		await esperar(0.6)
+		await foto("luta_01_inicio")
+		var bt = w.batalha
+		var fotos := 0
+		var t := 0.0
+		while bt != null and is_instance_valid(bt) and bt.ativa and t < float(args.get("tempo", "40")):
+			await esperar(0.1)
+			t += 0.1
+			if bt._fim:
+				break
+			var al = bt.aliado
+			var se = bt.selvagem
+			# jogador-robô: aproxima, ataca, esquiva quando vê o aviso
+			if se.estado == "preparo" and se.t < 0.3 and al.estado in ["livre", "recupera"]:
+				if fotos < 2 and se.t > 0.15:
+					await foto("luta_%02d_aviso" % (2 + fotos))
+					fotos += 1
+				bt.acao("esquiva")
+				continue
+			var d: float = al.a.position.distance_to(se.a.position)
+			if d > 85.0:
+				var dirv: Vector2 = (se.a.position - al.a.position).normalized()
+				bt._deslocar(al, dirv * 250.0 * 0.1)
+				al.olhar = dirv
+			elif al.f.carga >= al.f.carga_max:
+				bt.acao("especial")
+				await esperar(0.2)
+				await foto("luta_%02d_especial" % (4 + fotos))
+			else:
+				var habs: Array = al.f.habilidades()
+				var i: int = int(t * 10) % (habs.size() + 2)
+				if i < habs.size():
+					bt.acao("hab", i)
+				else:
+					bt.acao("basico")
+			if int(t * 10) % 37 == 0:
+				await foto("luta_%02d_meio_%d" % [6 + fotos, int(t)])
+		await esperar(1.6)
+		await foto("luta_90_fim")
+		await esperar(2.5)
+		await foto("luta_91_resultado")
+		await esperar(1.0)
+		if w.batalha != null and w.batalha._h.has("convite"):
+			w.batalha._convidar()
+			await esperar(3.5)
+			await foto("luta_92_convite")
+		get_tree().quit()
+		return
 	if args.has("batalha_em"):
 		Game.tutorial_bioma_visto = true
 		if args.has("nivel"):

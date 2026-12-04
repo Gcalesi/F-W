@@ -1,0 +1,1048 @@
+class_name BatalhaCampo
+extends Node
+## Batalha no próprio mapa, em ação direta (estilo FF XII / MH Stories, com esquiva de soulslike).
+## Regras do Gah:
+##  - Atributos das fichas (Vida, Ataque, Defesa, Carga) escalados pelo nível; bônus de bioma mantido.
+##  - Sem D6: dano = Ataque − Defesa (pode ser 0). "direto" e "perda_vida" ignoram a Defesa.
+##  - Golpes têm recarga; golpes e esquiva gastam estamina.
+##  - Carga +1 por golpe que acerta (fora o especial); cheia, libera o especial, que zera a carga.
+##  - Na luta você controla o Faun; o explorador dá os comandos e (futuramente) usa itens.
+## Tempos, distâncias e custos: data/config.json → batalha_campo (provisórios).
+
+signal terminou(venceu: bool)
+
+const T := 64.0
+const PASSOS_OFENSIVOS := ["ataque", "direto", "perda_vida", "quebra_def", "guarda_punch"]
+
+var w  # world.gd
+var cfg: Dictionary
+var ativa := false
+var aliado: Comb
+var selvagem: Comb
+var selvagem_ator: Actor
+var dados_selvagem: Dictionary
+var centro := Vector2.ZERO
+var _fim := false
+var _rng := RandomNumberGenerator.new()
+var _proj: Array = []     # projéteis em voo
+var _decal: Node2D       # desenhos no chão (avisos, arena)
+var hud: CanvasLayer
+var _h := {}              # elementos do HUD
+var _flutuantes: Array = []
+
+
+class Comb:
+	var f: Fighter
+	var a: Actor
+	var lado := ""
+	var est := 100.0
+	var est_max := 100.0
+	var est_espera := 0.0
+	var cds := {}
+	var estado := "livre"   # livre, preparo, ativo, esquiva, recupera, caido
+	var t := 0.0
+	var invul := 0.0
+	var buff_def_t := 0.0
+	var imune_t := 0.0
+	var olhar := Vector2.RIGHT
+	var empurrao := Vector2.ZERO
+	var golpe: Dictionary = {}
+	var golpe_esp := false
+	var acertou := false
+	var dash_dir := Vector2.ZERO
+	var dash_vel := 0.0
+	var aviso: Node2D
+
+
+func c(chave: String, padrao = 0.0):
+	return cfg.get(chave, padrao)
+
+
+# =====================================================================
+# início
+# =====================================================================
+func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
+	w = p_w
+	cfg = GameData.cfg("batalha_campo", {})
+	_rng.randomize()
+	selvagem_ator = ator_selvagem
+	dados_selvagem = dados
+	Game.bioma_id = dados["bioma"]
+	Game.selvagem_id = dados["id"]
+	Game.selvagem_nivel = int(dados["nivel"])
+	Game.avistar(dados["id"])
+	var bioma: Dictionary = GameData.bioma(dados["bioma"])
+	aliado = _comb(Game.inicial_id, "aliado", w.parceiro, bioma, Game.nivel_de(Game.inicial_id))
+	selvagem = _comb(dados["id"], "selvagem", ator_selvagem, bioma, int(dados["nivel"]))
+	# separa os dois: o Faun à frente do explorador, o selvagem a uma distância de luta
+	var eixo: Vector2 = ator_selvagem.position - w.jogador.position
+	if eixo.length() < 1.0:
+		eixo = Vector2.RIGHT
+	eixo = eixo.normalized()
+	var p_al: Vector2 = w.jogador.position + eixo * 70.0
+	var p_se: Vector2 = p_al + eixo * 230.0
+	if not w.livre(p_se):
+		p_se = ator_selvagem.position
+	if not w.livre(p_al):
+		p_al = w.parceiro.position
+	var tw0: Tween = w.create_tween().set_parallel()
+	tw0.tween_property(w.parceiro, "position", p_al, 0.35)
+	tw0.tween_property(ator_selvagem, "position", p_se, 0.35)
+	centro = (p_al + p_se) / 2.0
+	w.parceiro.set_meta("segue", false)
+	ativa = true
+	_decal = Node2D.new()
+	_decal.z_index = 5
+	_decal.draw.connect(_desenhar_chao)
+	var camada: Node = _camada_chao()
+	camada.add_child(_decal)
+	_montar_hud()
+	_mensagem("%s selvagem, nível %d!" % [selvagem.f.nome, selvagem.f.nivel], UIKit.DOURADO)
+	selvagem.estado = "recupera"
+	selvagem.t = 1.0  # um respiro antes do primeiro golpe
+
+
+func _comb(id: String, lado: String, a: Actor, bioma: Dictionary, nivel: int) -> Comb:
+	var k := Comb.new()
+	k.f = Fighter.new()
+	k.f.setup(id, GameData.faun(id), lado, bioma, nivel)
+	k.a = a
+	k.lado = lado
+	k.est_max = float(c("estamina_max", 100))
+	k.est = k.est_max
+	return k
+
+
+func _camada_chao() -> Node:
+	var n: Node = w.get_node_or_null("DecalquesChao")
+	if n == null and w.m3d and w.m3d.vp:
+		n = w.m3d.vp.get_node_or_null("DecalquesChao")
+	return n if n else w.mundo
+
+
+func oponente(k: Comb) -> Comb:
+	return selvagem if k == aliado else aliado
+
+
+# =====================================================================
+# laço
+# =====================================================================
+func _physics_process(dt: float) -> void:
+	if not ativa:
+		return
+	if Game.bloqueado():
+		return
+	for k in [aliado, selvagem]:
+		_tick(k, dt)
+	if not _fim:
+		_controle_jogador(dt)
+		_ia_selvagem(dt)
+	_projeteis(dt)
+	_mover_ator(aliado, dt)
+	_mover_ator(selvagem, dt)
+	_atualizar_hud(dt)
+	_decal.queue_redraw()
+	# câmera entre os dois
+	w.foco_camera = (aliado.a.position + selvagem.a.position) / 2.0 * 0.6 + w.jogador.position * 0.4
+
+
+func _tick(k: Comb, dt: float) -> void:
+	for n in k.cds.keys():
+		k.cds[n] = maxf(0.0, k.cds[n] - dt)
+	k.invul = maxf(0.0, k.invul - dt)
+	k.imune_t = maxf(0.0, k.imune_t - dt)
+	if k.buff_def_t > 0.0:
+		k.buff_def_t -= dt
+		if k.buff_def_t <= 0.0:
+			k.f.buff_def_temp = 0
+	if k.est_espera > 0.0:
+		k.est_espera -= dt
+	else:
+		k.est = minf(k.est_max, k.est + float(c("estamina_regen_s", 32)) * dt)
+	if k.estado == "caido":
+		return
+	k.t -= dt
+	match k.estado:
+		"preparo":
+			if k.t <= 0.0:
+				_disparar(k)
+		"ativo":
+			if k.dash_vel > 0.0:
+				_checar_contato(k)
+			if k.t <= 0.0:
+				k.dash_vel = 0.0
+				k.estado = "recupera"
+				k.t = float(c("recuperacao_aliado_s", 0.18)) if k.lado == "aliado" else float(c("recuperacao_selvagem_s", 0.7))
+		"esquiva":
+			if k.t <= 0.0:
+				k.dash_vel = 0.0
+				k.estado = "livre"
+		"recupera":
+			if k.t <= 0.0:
+				k.estado = "livre"
+
+
+func _mover_ator(k: Comb, dt: float) -> void:
+	var a := k.a
+	var mov := Vector2.ZERO
+	if k.dash_vel > 0.0:
+		mov += k.dash_dir * k.dash_vel * dt
+	if k.empurrao.length() > 1.0:
+		mov += k.empurrao * dt
+		k.empurrao = k.empurrao.lerp(Vector2.ZERO, clampf(dt * 8.0, 0, 1))
+	if mov != Vector2.ZERO:
+		_deslocar(k, mov)
+	a.set_meta("olhar_para", a.position + k.olhar * 40.0)
+	a.olhar(k.olhar.x)
+	a.definir_prof(w.escala_em(a.position.y))
+
+
+func _deslocar(k: Comb, mov: Vector2) -> void:
+	var novo := k.a.position + mov
+	# arena: não sai do círculo
+	var r := float(c("raio_arena", 480))
+	if novo.distance_to(centro) > r:
+		novo = centro + (novo - centro).normalized() * r
+	if w.livre(novo):
+		k.a.position = novo
+	elif w.livre(k.a.position + Vector2(mov.x, 0)):
+		k.a.position.x += mov.x
+	elif w.livre(k.a.position + Vector2(0, mov.y)):
+		k.a.position.y += mov.y
+
+
+# =====================================================================
+# jogador (controla o Faun)
+# =====================================================================
+func _controle_jogador(dt: float) -> void:
+	var k := aliado
+	var dir := Input.get_vector("mover_esq", "mover_dir", "mover_cima", "mover_baixo")
+	if k.estado == "livre" or k.estado == "recupera":
+		if dir.length() > 0.1:
+			var vel := float(c("vel_faun", 250)) * (0.55 if k.estado == "recupera" else 1.0)
+			_deslocar(k, dir * vel * dt)
+			k.olhar = dir.normalized()
+			k.a.andando = true
+		else:
+			k.a.andando = false
+			var para := selvagem.a.position - k.a.position
+			if para.length() > 1.0:
+				k.olhar = k.olhar.slerp(para.normalized(), clampf(dt * 6.0, 0, 1))
+	else:
+		k.a.andando = k.estado == "esquiva"
+
+
+func _input(e: InputEvent) -> void:
+	if not ativa or _fim or Game.bloqueado():
+		return
+	if e.is_action_pressed("atacar"):
+		acao("basico")
+	elif e.is_action_pressed("esquivar"):
+		acao("esquiva")
+	elif e.is_action_pressed("hab_1"):
+		acao("hab", 0)
+	elif e.is_action_pressed("hab_2"):
+		acao("hab", 1)
+	elif e.is_action_pressed("hab_3"):
+		acao("hab", 2)
+	elif e.is_action_pressed("especial"):
+		acao("especial")
+	elif e.is_action_pressed("itens"):
+		acao("itens")
+	elif e.is_action_pressed("fugir") or e.is_action_pressed("voltar"):
+		acao("fugir")
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## Comando vindo do teclado ou dos botões da tela.
+func acao(tipo: String, i: int = 0) -> void:
+	if not ativa or _fim:
+		return
+	var k := aliado
+	match tipo:
+		"basico":
+			_tentar_golpe(k, BattleEngine.ATAQUE_BASICO, "basico", false)
+		"hab":
+			var habs := k.f.habilidades()
+			if i < habs.size():
+				_tentar_golpe(k, habs[i], "hab_%d" % i, false)
+		"especial":
+			if k.f.carga >= k.f.carga_max:
+				_tentar_golpe(k, k.f.especial(), "especial", true)
+			else:
+				_mensagem("Carga %d/%d: acerte golpes para liberar o especial." % [k.f.carga, k.f.carga_max], Color("c9a7ff"))
+		"esquiva":
+			_esquivar(k)
+		"itens":
+			_mensagem("Itens: ainda não definidos.", Color("9fd8ff"))
+		"fugir":
+			_fugir()
+
+
+func _esquivar(k: Comb) -> void:
+	if not (k.estado == "livre" or k.estado == "recupera"):
+		return
+	var custo := float(c("custo_esquiva", 25))
+	if k.est < custo:
+		_sem_folego(k)
+		return
+	_gastar(k, custo)
+	var dir := Input.get_vector("mover_esq", "mover_dir", "mover_cima", "mover_baixo")
+	if dir.length() < 0.1:
+		dir = (k.a.position - oponente(k).a.position).normalized()  # para trás
+	k.dash_dir = dir.normalized()
+	var dur := float(c("esquiva_dur_s", 0.25))
+	k.dash_vel = float(c("esquiva_dist", 150)) / dur
+	k.estado = "esquiva"
+	k.t = dur
+	k.invul = float(c("esquiva_invul_s", 0.32))
+	k.a.pular()
+	_rastro(k)
+
+
+func _gastar(k: Comb, v: float) -> void:
+	k.est = maxf(0.0, k.est - v)
+	k.est_espera = float(c("estamina_espera_s", 0.5))
+
+
+func _sem_folego(k: Comb) -> void:
+	if k.lado == "aliado":
+		_flutuante(k.a, "Sem fôlego", Color("ffb347"))
+
+
+# =====================================================================
+# golpes
+# =====================================================================
+func _tipo(g: Dictionary) -> String:
+	var ofensivo := false
+	for p in g.get("passos", []):
+		if p["t"] in PASSOS_OFENSIVOS:
+			ofensivo = true
+	if not ofensivo:
+		return "proprio"
+	var v: Dictionary = g.get("vfx", {})
+	var t: String = v.get("tipo", "corpo")
+	if t in ["investida", "projetil", "feixe", "area", "quebra"]:
+		return t
+	if t in ["aura", "cura", "escudo"]:
+		return "corpo"
+	return "corpo"
+
+
+func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
+	if not (k.estado == "livre" or k.estado == "recupera"):
+		return false
+	if k.cds.get(chave, 0.0) > 0.0:
+		return false
+	var custo := 0.0 if esp else (float(c("custo_basico", 8)) if chave == "basico" else float(c("custo_habilidade", 18)))
+	if k.est < custo:
+		_sem_folego(k)
+		return false
+	_gastar(k, custo)
+	k.cds[chave] = float(c("recarga_basico_s", 0.45)) if chave == "basico" else float(c("recarga_habilidade_s", 3.0))
+	if k.lado == "selvagem" and chave != "basico":
+		k.cds[chave] *= 1.4
+	k.golpe = g
+	k.golpe_esp = esp
+	k.acertou = false
+	var alvo := oponente(k)
+	var para := alvo.a.position - k.a.position
+	if para.length() < 450.0 and para.length() > 1.0:
+		k.olhar = para.normalized()   # mira suave no oponente
+	k.estado = "preparo"
+	if k.lado == "selvagem" and _tipo(g) == "proprio":
+		k.t = 0.35  # preparo próprio (buff/cura): sem perigo, sem marca no chão
+		_brilho(k.a, Color(1.4, 1.4, 0.8))
+	elif k.lado == "selvagem":
+		k.t = float(c("aviso_selvagem_s", 0.75)) * (1.25 if esp else 1.0)
+		_aviso(k)
+	else:
+		k.t = float(c("preparo_aliado_s", 0.12))
+	_mensagem_golpe(k, g, esp)
+	return true
+
+
+func _alcance(tipo: String) -> float:
+	var al: Dictionary = c("alcance", {})
+	return float(al.get(tipo, 90))
+
+
+func _disparar(k: Comb) -> void:
+	if k.aviso:
+		k.aviso.queue_free()
+		k.aviso = null
+	var g := k.golpe
+	var tipo := _tipo(g)
+	k.estado = "ativo"
+	k.t = 0.18
+	k.a.set_meta("anim_unica", "attack")
+	match tipo:
+		"proprio":
+			_aplicar(k, k, g)
+			_brilho(k.a, Color("ffe27a"))
+		"corpo", "quebra":
+			k.dash_dir = k.olhar
+			k.dash_vel = 260.0
+			k.t = 0.12
+			_area_golpe(k, k.a.position + k.olhar * _alcance("corpo") * 0.55, _alcance("corpo") * 0.75)
+		"investida":
+			k.dash_dir = k.olhar
+			var dur := 0.24
+			k.dash_vel = _alcance("investida") / dur
+			k.t = dur
+		"area":
+			_area_golpe(k, k.a.position, _alcance("area"))
+			_anel(k.a.position, _alcance("area"), _cor_elem(k))
+		"feixe":
+			var fim := k.a.position + k.olhar * _alcance("feixe")
+			_feixe(k, k.a.position, fim)
+		"projetil":
+			_atirar(k)
+	if k.golpe_esp:
+		k.f.carga = 0
+		w.tremer(0.6)
+
+
+func _area_golpe(k: Comb, p: Vector2, raio: float) -> void:
+	var alvo := oponente(k)
+	if alvo.a.position.distance_to(p) <= raio + 30.0:
+		_acertar(k, alvo)
+
+
+func _checar_contato(k: Comb) -> void:
+	if k.acertou:
+		return
+	var alvo := oponente(k)
+	if alvo.a.position.distance_to(k.a.position) < 70.0:
+		k.acertou = true
+		k.dash_vel *= 0.3
+		_acertar(k, alvo)
+
+
+func _feixe(k: Comb, de: Vector2, ate: Vector2) -> void:
+	var alvo := oponente(k)
+	var q := Geometry2D.get_closest_point_to_segment(alvo.a.position, de, ate)
+	if q.distance_to(alvo.a.position) < 44.0:
+		_acertar(k, alvo)
+	var ln := {"de": de, "ate": ate, "t": 0.25, "cor": _cor_elem(k)}
+	_raios.append(ln)
+
+
+var _raios: Array = []
+var _aneis: Array = []
+
+
+func _atirar(k: Comb) -> void:
+	var p := Actor.new()
+	p.setup(_tex_bolinha(_cor_elem(k)), 34.0)
+	p.position = k.a.position + k.olhar * 30.0
+	p.sprite.position.y -= 26.0
+	if p.sombra:
+		p.sombra.visible = false
+	w.mundo.add_child(p)
+	_proj.append({"a": p, "de": k, "dir": k.olhar, "vel": 520.0, "resta": _alcance("projetil")})
+
+
+func _projeteis(dt: float) -> void:
+	for pr in _proj.duplicate():
+		var a: Actor = pr["a"]
+		var passo: Vector2 = pr["dir"] * pr["vel"] * dt
+		a.position += passo
+		pr["resta"] -= passo.length()
+		var k: Comb = pr["de"]
+		var alvo := oponente(k)
+		var bate := alvo.a.position.distance_to(a.position) < 46.0
+		if bate:
+			_acertar(k, alvo)
+		if bate or pr["resta"] <= 0.0 or not w.livre(a.position):
+			_proj.erase(pr)
+			a.queue_free()
+
+
+## O golpe encostou no alvo: esquiva, escudo, imunidade ou efeito.
+func _acertar(k: Comb, alvo: Comb) -> void:
+	if alvo.estado == "caido":
+		return
+	if alvo.invul > 0.0:
+		_flutuante(alvo.a, "Esquiva perfeita!" if alvo.lado == "aliado" else "Esquivou", Color("8ff0ff"))
+		return
+	if alvo.f.escudo > 0:
+		alvo.f.escudo = 0
+		_flutuante(alvo.a, "Bloqueou!", Color("8ff0ff"))
+		return
+	_aplicar(k, alvo, k.golpe)
+	if not k.golpe_esp:
+		k.f.carga = mini(k.f.carga_max, k.f.carga + 1)
+	# reação
+	alvo.empurrao = k.olhar * 260.0
+	_brilho(alvo.a, Color(2.2, 2.2, 2.2))
+	if alvo.lado == "aliado":
+		w.tremer(0.35)
+	_checar_fim()
+
+
+func _cor_elem(k: Comb) -> Color:
+	var e: Dictionary = GameData.elemento(k.f.elemento)
+	return e.get("cor", Color.WHITE)
+
+
+# =====================================================================
+# efeitos das fichas (sem D6)
+# =====================================================================
+func _aplicar(k: Comb, alvo: Comb, g: Dictionary) -> void:
+	var f := k.f
+	for p in g.get("passos", []):
+		match p["t"]:
+			"ataque":
+				var ign := int(p.get("ignora_def", 0))
+				var dv := maxi(0, alvo.f.defesa() - ign)
+				var dano := maxi(int(c("dano_minimo", 0)), f.ataque_atual() - dv) + int(p.get("dano_extra", 0))
+				f.buff_atq_prox = 0
+				_dano(alvo, dano)
+			"direto":
+				_dano(alvo, int(p.get("dano", 1)))
+			"perda_vida":
+				_dano(alvo, int(p.get("valor", 1)), true)
+			"quebra_def":
+				var antes := alvo.f.quebra_def
+				alvo.f.quebra_def = mini(int(p.get("max", 99)), alvo.f.quebra_def + int(p.get("valor", 1)))
+				if alvo.f.quebra_def > antes:
+					_flutuante(alvo.a, "−%d Def" % (alvo.f.quebra_def - antes), Color("ffb347"))
+			"guarda_punch":
+				var m := f.marcadores
+				f.marcadores = 0
+				_dano(alvo, m)
+			"cura":
+				_curar(k, int(p.get("valor", 1)))
+			"cresce":
+				if f.cresce < int(p.get("max", 4)):
+					f.cresce += 1
+					f.vida_max += int(p.get("valor", 1))
+					f.vida += int(p.get("valor", 1))
+					_flutuante(k.a, "+%d Vida" % int(p.get("valor", 1)), Color("7dff9a"))
+			"buff_def":
+				f.buff_def_temp += int(p.get("valor", 1))
+				k.buff_def_t = float(c("duracao_turno_s", 6.0))
+				_flutuante(k.a, "+%d Def" % int(p.get("valor", 1)), Color("8fd0ff"))
+			"buff_atq":
+				f.buff_atq_prox += int(p.get("valor", 1))
+				_flutuante(k.a, "Próximo +%d Atq" % int(p.get("valor", 1)), Color("ffd27a"))
+			"carga_extra":
+				f.carga = mini(f.carga_max, f.carga + int(p.get("valor", 1)))
+			"escudo":
+				f.escudo = 1
+				_flutuante(k.a, "Evita o próximo golpe", Color("8ff0ff"))
+			"reducao":
+				f.reducao = maxi(f.reducao, int(p.get("valor", 1)))
+				_flutuante(k.a, "Dano −%d" % f.reducao, Color("8fd0ff"))
+			"estado_def":
+				f.estado_def = maxi(f.estado_def, int(p.get("valor", 1)))
+				_flutuante(k.a, "+%d Def" % f.estado_def, Color("8fd0ff"))
+			"def_por_turno":
+				f.concha_ativa = true
+				f.concha_val = mini(int(p.get("max", 4)), f.concha_val + int(p.get("valor", 1)))
+				_flutuante(k.a, "Concha +%d Def" % f.concha_val, Color("8fd0ff"))
+			"restaura_def":
+				f.quebra_def = 0
+				_flutuante(k.a, "Defesa restaurada", Color("8fd0ff"))
+			"ninho":
+				if f.vida < f.vida_max:
+					_curar(k, 1)
+				else:
+					f.ninho_def += 1
+					_flutuante(k.a, "+1 Def", Color("8fd0ff"))
+			"cura_dado", "def_dado", "imune_dado":
+				# Dependiam do D6 (Algodão da Vitalidade, Pedra sobre Pedra, Ritmo Jump): aguardando regra nova do Gah.
+				_flutuante(k.a, "Efeito a definir", Color(1, 1, 1, 0.8))
+			_:
+				push_warning("Passo de efeito desconhecido: %s" % p["t"])
+
+
+func _dano(alvo: Comb, v: int, sem_reducao := false) -> void:
+	var f := alvo.f
+	if not sem_reducao:
+		v = maxi(0, v - f.reducao)
+	if v > 0:
+		f.vida = maxi(0, f.vida - v)
+		f.marcadores += 1
+		_flutuante(alvo.a, "-%d" % v, Color("ff5a5a"), 34)
+	else:
+		_flutuante(alvo.a, "0", Color(1, 1, 1, 0.85), 30)
+
+
+func _curar(k: Comb, v: int) -> void:
+	var antes := k.f.vida
+	k.f.vida = mini(k.f.vida_max, k.f.vida + v)
+	_flutuante(k.a, "+%d" % (k.f.vida - antes), Color("7dff9a"), 30)
+
+
+# =====================================================================
+# IA do selvagem: aproxima, avisa (brilho vermelho + marca no chão), golpeia e fica aberto
+# =====================================================================
+func _ia_selvagem(dt: float) -> void:
+	var k := selvagem
+	if not (k.estado == "livre"):
+		k.a.andando = false
+		return
+	var alvo := aliado
+	var para := alvo.a.position - k.a.position
+	var dist := para.length()
+	if dist > 1.0:
+		k.olhar = k.olhar.slerp(para.normalized(), clampf(dt * 5.0, 0, 1))
+	# escolhe o golpe
+	var opcoes: Array = []
+	if k.f.carga >= k.f.carga_max:
+		opcoes.append([k.f.especial(), "especial", true])
+	var habs := k.f.habilidades()
+	for i in habs.size():
+		if k.cds.get("hab_%d" % i, 0.0) <= 0.0:
+			opcoes.append([habs[i], "hab_%d" % i, false])
+	opcoes.append([BattleEngine.ATAQUE_BASICO, "basico", false])
+	var esc: Array = opcoes[0] if opcoes[0][2] else opcoes[_rng.randi_range(0, opcoes.size() - 1)]
+	var tipo := _tipo(esc[0])
+	var alcance := 9999.0 if tipo == "proprio" else _alcance(tipo)
+	if k.cds.get("pensar", 0.0) <= 0.0 and dist <= alcance * 0.9:
+		k.cds["pensar"] = float(c("recarga_selvagem_s", 1.4)) * _rng.randf_range(0.8, 1.3)
+		if _tentar_golpe(k, esc[0], esc[1], esc[2]):
+			return
+	if dist > _alcance("corpo") * 0.8:
+		_deslocar(k, para.normalized() * float(c("vel_selvagem", 150)) * dt)
+		k.a.andando = true
+	else:
+		k.a.andando = false
+
+
+func _aviso(k: Comb) -> void:
+	var tipo := _tipo(k.golpe)
+	var tw := k.a.create_tween()
+	tw.tween_property(k.a, "modulate", Color(1.8, 0.6, 0.5), k.t * 0.5)
+	tw.tween_property(k.a, "modulate", Color(2.2, 0.5, 0.4), k.t * 0.5)
+	tw.tween_property(k.a, "modulate", Color.WHITE, 0.15)
+	_flutuante(k.a, "!", Color(1, 0.35, 0.3), 46)
+	var n := Node2D.new()
+	n.set_meta("tipo", tipo)
+	n.set_meta("k", k)
+	k.aviso = n
+	_decal.add_child(n)
+	n.draw.connect(_desenhar_aviso.bind(n, k, tipo))
+	n.set_process(true)
+
+
+func _desenhar_aviso(n: Node2D, k: Comb, tipo: String) -> void:
+	if not is_instance_valid(k.a):
+		return
+	var cor := Color(1, 0.2, 0.15)
+	var p := k.a.position
+	var alpha := 0.35 + 0.25 * sin(Time.get_ticks_msec() / 60.0)
+	match tipo:
+		"area", "proprio":
+			n.draw_circle(p, _alcance("area"), Color(cor, alpha * 0.55))
+			n.draw_arc(p, _alcance("area"), 0, TAU, 48, Color(cor, 0.9), 4)
+		"investida", "feixe", "projetil":
+			var L := _alcance(tipo)
+			var lado := Vector2(-k.olhar.y, k.olhar.x) * 40.0
+			var fim := p + k.olhar * L
+			n.draw_colored_polygon(PackedVector2Array([p + lado, fim + lado, fim - lado, p - lado]), Color(cor, alpha * 0.55))
+			n.draw_polyline(PackedVector2Array([p + lado, fim + lado, fim - lado, p - lado, p + lado]), Color(cor, 0.9), 4)
+		_:
+			var ctr := p + k.olhar * _alcance("corpo") * 0.55
+			n.draw_circle(ctr, _alcance("corpo") * 0.75, Color(cor, alpha * 0.55))
+			n.draw_arc(ctr, _alcance("corpo") * 0.75, 0, TAU, 32, Color(cor, 0.9), 4)
+
+
+# =====================================================================
+# fim, convite, fuga
+# =====================================================================
+func _checar_fim() -> void:
+	if _fim:
+		return
+	if selvagem.f.vida <= 0:
+		_terminar(true)
+	elif aliado.f.vida <= 0:
+		_terminar(false)
+
+
+func _terminar(venceu: bool) -> void:
+	_fim = true
+	for k in [aliado, selvagem]:
+		if k.aviso:
+			k.aviso.queue_free()
+			k.aviso = null
+		k.dash_vel = 0.0
+	var perdedor := selvagem if venceu else aliado
+	perdedor.estado = "caido"
+	perdedor.a.create_tween().tween_property(perdedor.a, "modulate", Color(0.75, 0.75, 0.8), 0.4)
+	_mensagem("Vitória!" if venceu else "%s precisa descansar." % aliado.f.nome, UIKit.DOURADO if venceu else Color("ff8d8d"), 40)
+	await get_tree().create_timer(1.0).timeout
+	var res := Game.resultado_batalha(venceu, Game.inicial_id, selvagem.f.nivel)
+	if res["forma"] != res["forma_antes"]:
+		var asc := AscensaoFX.tocar(Game.inicial_id, res["forma_antes"], res["forma"])
+		await asc.terminou
+		w.trocar_forma_parceiro(res["forma"])
+	_mostrar_progresso(res)
+	if venceu:
+		_mostrar_convite()
+	else:
+		await get_tree().create_timer(2.0).timeout
+		Game.tentativas += 1
+		Game.pos_mapa = Vector2.INF
+		Game.aviso_mapa = "%s descansou na Cidade Central e está recuperado." % aliado.f.nome
+		_encerrar()
+		Game.ir(Game.cena_bioma())
+
+
+func _mostrar_convite() -> void:
+	var box := UIKit.hbox(18)
+	box.name = "Convite"
+	var nome := selvagem.f.nome
+	var b1 := UIKit.botao("Convidar %s" % nome, 22, Vector2(300, 60))
+	var b2 := UIKit.botao("Deixar ir", 20, Vector2(200, 60))
+	box.add_child(b1)
+	box.add_child(b2)
+	hud.get_node("Raiz").add_child(box)
+	box.position = Vector2(640 - 259, 560)
+	b1.grab_focus()
+	_h["convite"] = box
+	b1.pressed.connect(_convidar)
+	b2.pressed.connect(func():
+		w.selvagens.remover(selvagem_ator)
+		_encerrar())
+
+
+func _convidar() -> void:
+	if not _h.has("convite"):
+		return
+	(_h["convite"] as Control).queue_free()
+	_h.erase("convite")
+	var id := selvagem.f.id
+	var nome := selvagem.f.nome
+	# o selvagem se aproxima do explorador
+	selvagem.estado = "livre"
+	selvagem.a.modulate = Color.WHITE
+	var tw := create_tween()
+	tw.tween_property(selvagem.a, "position", w.jogador.position + Vector2(46, 8), 1.0).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	selvagem.a.pular()
+	await get_tree().create_timer(0.4).timeout
+	var primeira := not Game.missao_concluida
+	var novo := Game.capturar(id)
+	await CartaCaptura.revelar(self, id, nome, novo, GameData.bioma(Game.bioma_id).get("nome", ""))
+	w.selvagens.remover(selvagem_ator)
+	_encerrar()
+	if primeira:
+		Game.ir("final")
+	elif novo:
+		w.aviso("%s entrou para a equipe! Agora vocês são %d." % [nome, Game.equipe.size()])
+
+
+func _fugir() -> void:
+	if _fim:
+		return
+	_fim = true
+	_mensagem("Vocês recuam em segurança.", Color("9fd8ff"))
+	w.selvagens.acalmar(selvagem_ator)
+	selvagem.a.modulate = Color.WHITE
+	_encerrar()
+
+
+func _encerrar() -> void:
+	ativa = false
+	for pr in _proj:
+		pr["a"].queue_free()
+	_proj.clear()
+	for k in [aliado, selvagem]:
+		if k.aviso:
+			k.aviso.queue_free()
+		if is_instance_valid(k.a):
+			k.a.remove_meta("olhar_para")
+	if is_instance_valid(_decal):
+		_decal.queue_free()
+	w.parceiro.set_meta("segue", true)
+	w.foco_camera = Vector2.INF
+	var tw := hud.create_tween()
+	tw.tween_property(hud.get_node("Raiz"), "modulate:a", 0.0, 0.4)
+	tw.tween_callback(hud.queue_free)
+	w.fim_batalha()
+	terminou.emit(selvagem.f.vida <= 0)
+	queue_free()
+
+
+func _mostrar_progresso(res: Dictionary) -> void:
+	var nome := aliado.f.nome
+	var linhas: Array = []
+	if int(res["xp"]) > 0:
+		linhas.append("[color=#7fe0ff]+%d XP[/color]" % int(res["xp"]))
+	if int(res["nivel"]) > int(res["nivel_antes"]):
+		linhas.append("[color=#ffd23f]%s subiu para o nível %d![/color]" % [nome, int(res["nivel"])])
+	if res["forma"] != res["forma_antes"]:
+		linhas.append("[color=#ff9cf2]%s ascendeu para a forma %s![/color]" % [nome, res["forma"]])
+	linhas.append("[color=#9fe39b]Vínculo +%s[/color]" % String.num(float(res["vinculo"]), 1))
+	var p := PanelContainer.new()
+	var st := UIKit.painel_jogo(UIKit.COR_AZUL)
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	p.add_theme_stylebox_override("panel", st)
+	p.position = Vector2(430, 150)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.get_node("Raiz").add_child(p)
+	var r := UIKit.rich("[center]" + "\n".join(linhas) + "[/center]", 22)
+	r.custom_minimum_size = Vector2(420, 0)
+	p.add_child(r)
+	p.modulate.a = 0.0
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.3)
+	tw.tween_interval(3.2)
+	tw.tween_property(p, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(p.queue_free)
+
+
+# =====================================================================
+# visuais
+# =====================================================================
+func _desenhar_chao() -> void:
+	# limite da arena
+	var r := float(c("raio_arena", 480))
+	_decal.draw_arc(centro, r, 0, TAU, 96, Color(1, 0.85, 0.3, 0.55), 5)
+	for ln in _raios.duplicate():
+		ln["t"] -= get_physics_process_delta_time()
+		if ln["t"] <= 0.0:
+			_raios.erase(ln)
+			continue
+		var a := clampf(ln["t"] / 0.25, 0, 1)
+		_decal.draw_line(ln["de"], ln["ate"], Color(ln["cor"], a), 30.0 * a + 6.0)
+		_decal.draw_line(ln["de"], ln["ate"], Color(1, 1, 1, a), 8.0 * a + 2.0)
+	for an in _aneis.duplicate():
+		an["t"] -= get_physics_process_delta_time()
+		if an["t"] <= 0.0:
+			_aneis.erase(an)
+			continue
+		var s: float = 1.0 - an["t"] / 0.35
+		_decal.draw_arc(an["p"], an["r"] * (0.4 + 0.6 * s), 0, TAU, 48, Color(an["cor"], 1.0 - s), 10)
+	for n in _decal.get_children():
+		n.queue_redraw()
+
+
+func _anel(p: Vector2, raio: float, cor: Color) -> void:
+	_aneis.append({"p": p, "r": raio, "cor": cor, "t": 0.35})
+
+
+func _rastro(k: Comb) -> void:
+	var tw := k.a.create_tween()
+	tw.tween_property(k.a, "modulate:a", 0.45, 0.06)
+	tw.tween_property(k.a, "modulate:a", 1.0, 0.2)
+
+
+func _brilho(a: Actor, cor: Color) -> void:
+	var tw := a.create_tween()
+	tw.tween_property(a, "modulate", cor, 0.05)
+	tw.tween_property(a, "modulate", Color.WHITE, 0.18)
+
+
+static var _cache_bolinha := {}
+
+
+func _tex_bolinha(cor: Color) -> Texture2D:
+	var k := cor.to_html()
+	if _cache_bolinha.has(k):
+		return _cache_bolinha[k]
+	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	for y in 48:
+		for x in 48:
+			var d := Vector2(x - 23.5, y - 23.5).length() / 24.0
+			var a := clampf(1.0 - d, 0, 1)
+			var core := clampf(1.0 - d * 2.2, 0, 1)
+			img.set_pixel(x, y, Color(lerpf(cor.r, 1, core), lerpf(cor.g, 1, core), lerpf(cor.b, 1, core), a * a * 1.6))
+	var t := ImageTexture.create_from_image(img)
+	_cache_bolinha[k] = t
+	return t
+
+
+func _tela(a: Actor, altura := 1.6) -> Vector2:
+	if w.projetar.is_valid():
+		return w.projetar.call(a.position, altura)
+	return w.get_viewport().get_canvas_transform() * (a.position + Vector2(0, -a.altura * a.escala_prof - 20))
+
+
+func _flutuante(a: Actor, txt: String, cor: Color, tam := 22) -> void:
+	if hud == null:
+		return
+	var l := UIKit.label(txt, tam, cor, true)
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	hud.get_node("Raiz").add_child(l)
+	_flutuantes.append({"l": l, "a": a, "t": 0.0, "dx": _rng.randf_range(-24, 24)})
+
+
+func _mensagem(txt: String, cor: Color, tam := 24) -> void:
+	if hud == null:
+		return
+	var l: Label = _h["msg"]
+	l.text = txt
+	l.add_theme_color_override("font_color", cor)
+	l.add_theme_font_size_override("font_size", tam)
+	l.modulate.a = 1.0
+	var tw := l.create_tween()
+	tw.tween_interval(1.6)
+	tw.tween_property(l, "modulate:a", 0.0, 0.5)
+
+
+func _mensagem_golpe(k: Comb, g: Dictionary, esp: bool) -> void:
+	if g == BattleEngine.ATAQUE_BASICO:
+		return
+	_flutuante(k.a, ("★ " if esp else "") + String(g.get("nome", "")), Color("ffe27a") if esp else Color.WHITE, 22)
+
+
+# =====================================================================
+# HUD: barras dos dois, botões de comando (toque) e dicas de teclado
+# =====================================================================
+func _montar_hud() -> void:
+	hud = CanvasLayer.new()
+	hud.layer = 7
+	add_child(hud)
+	var raiz := Control.new()
+	raiz.name = "Raiz"
+	raiz.theme = get_tree().root.theme
+	raiz.size = Vector2(1280, 720)
+	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(raiz)
+	_h["aliado"] = _painel_lutador(raiz, aliado, Vector2(24, 20), true)
+	_h["selvagem"] = _painel_lutador(raiz, selvagem, Vector2(1280 - 24 - 400, 20), false)
+	var msg := UIKit.label("", 24, UIKit.DOURADO, true)
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg.add_theme_constant_override("outline_size", 8)
+	msg.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	msg.size = Vector2(1280, 60)
+	msg.position = Vector2(0, 150)
+	msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(msg)
+	_h["msg"] = msg
+	_montar_botoes(raiz)
+	raiz.modulate.a = 0.0
+	raiz.create_tween().tween_property(raiz, "modulate:a", 1.0, 0.3)
+
+
+func _painel_lutador(raiz: Control, k: Comb, pos: Vector2, com_est: bool) -> Dictionary:
+	var cor: Color = _cor_elem(k)
+	var p := PanelContainer.new()
+	var st := UIKit.painel_jogo(cor)
+	st.content_margin_left = 16
+	st.content_margin_right = 16
+	st.content_margin_top = 8
+	st.content_margin_bottom = 10
+	p.add_theme_stylebox_override("panel", st)
+	p.position = pos
+	p.custom_minimum_size = Vector2(400, 0)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(p)
+	var v := UIKit.vbox(5)
+	p.add_child(v)
+	var topo := UIKit.hbox(10)
+	v.add_child(topo)
+	topo.add_child(UIKit.selo_elemento(k.f.elemento, 24))
+	topo.add_child(UIKit.label("%s  Nv %d" % [k.f.nome, k.f.nivel], 22, Color.WHITE))
+	var vida := _barra(v, Color("4cd964"), 20)
+	var est: Array = _barra(v, Color("f2c230"), 9) if com_est else []
+	var carga := UIKit.label("", 15, Color("c9a7ff"))
+	v.add_child(carga)
+	return {"vida": vida, "est": est, "carga": carga, "painel": p}
+
+
+func _barra(pai: Control, cor: Color, alt: int) -> Array:
+	var fundo := Panel.new()
+	fundo.custom_minimum_size = Vector2(368, alt)
+	fundo.add_theme_stylebox_override("panel", UIKit.estilo(Color(0, 0, 0, 0.55), Color(1, 1, 1, 0.15), 4, 1))
+	pai.add_child(fundo)
+	var cheio := ColorRect.new()
+	cheio.color = cor
+	cheio.position = Vector2(2, 2)
+	cheio.size = Vector2(364, alt - 4)
+	fundo.add_child(cheio)
+	var txt := UIKit.label("", maxi(11, alt - 4), Color.WHITE, true)
+	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	txt.size = Vector2(368, alt)
+	txt.position = Vector2(0, -1)
+	fundo.add_child(txt if alt >= 16 else Control.new())
+	return [cheio, txt]
+
+
+func _montar_botoes(raiz: Control) -> void:
+	var toque: bool = Game.toque()
+	var habs := aliado.f.habilidades()
+	var defs := [
+		["Ataque", "basico", 0, "J"],
+	]
+	for i in habs.size():
+		defs.append([String(habs[i]["nome"]), "hab", i, str(i + 1)])
+	defs.append(["★ " + String(aliado.f.especial()["nome"]), "especial", 0, "Q"])
+	var col := UIKit.vbox(8)
+	col.position = Vector2(1280 - 24 - 250, 300 if toque else 360)
+	raiz.add_child(col)
+	_h["botoes"] = []
+	for d in defs:
+		var b := UIKit.botao(("%s" if toque else "%s  [" + d[3] + "]") % d[0], 17, Vector2(250, 50 if toque else 40))
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(acao.bind(d[1], d[2]))
+		col.add_child(b)
+		_h["botoes"].append({"b": b, "tipo": d[1], "i": d[2], "rot": b.text})
+	var linha := UIKit.hbox(8)
+	col.add_child(linha)
+	var esq := UIKit.botao("Esquivar" if toque else "Esquivar [K]", 17, Vector2(121, 50 if toque else 40))
+	esq.focus_mode = Control.FOCUS_NONE
+	esq.pressed.connect(acao.bind("esquiva", 0))
+	linha.add_child(esq)
+	var itens := UIKit.botao("Itens" if toque else "Itens [R]", 17, Vector2(121, 50 if toque else 40))
+	itens.focus_mode = Control.FOCUS_NONE
+	itens.modulate.a = 0.55
+	itens.pressed.connect(acao.bind("itens", 0))
+	linha.add_child(itens)
+	var fug := UIKit.botao("Fugir" if toque else "Fugir [X]", 15, Vector2(250, 36))
+	fug.focus_mode = Control.FOCUS_NONE
+	fug.pressed.connect(acao.bind("fugir", 0))
+	col.add_child(fug)
+	if not toque:
+		var dica := UIKit.label("WASD move o Faun · J ataca · 1-3 habilidades · Q especial · K/Espaço esquiva", 15, UIKit.TEXTO_SUAVE, true)
+		dica.position = Vector2(24, 690)
+		raiz.add_child(dica)
+
+
+func _atualizar_hud(dt: float) -> void:
+	for lado in ["aliado", "selvagem"]:
+		var k: Comb = aliado if lado == "aliado" else selvagem
+		var h: Dictionary = _h[lado]
+		var fr := clampf(float(k.f.vida) / maxf(1.0, k.f.vida_max), 0, 1)
+		var bv: ColorRect = h["vida"][0]
+		bv.size.x = lerpf(bv.size.x, 364.0 * fr, clampf(dt * 10.0, 0, 1))
+		bv.color = Color("4cd964") if fr > 0.5 else (Color("f2c230") if fr > 0.25 else Color("ff5a5a"))
+		(h["vida"][1] as Label).text = "%d/%d" % [k.f.vida, k.f.vida_max]
+		if not h["est"].is_empty():
+			var be: ColorRect = h["est"][0]
+			be.size.x = 364.0 * k.est / k.est_max
+		(h["carga"] as Label).text = "Atq %d · Def %d · Carga %d/%d%s" % [k.f.ataque_atual(), k.f.defesa(), k.f.carga, k.f.carga_max, "  · ESPECIAL PRONTO" if k.f.carga >= k.f.carga_max else ""]
+	for bd in _h.get("botoes", []):
+		var b: Button = bd["b"]
+		var chave: String = "basico" if bd["tipo"] == "basico" else ("hab_%d" % bd["i"] if bd["tipo"] == "hab" else "especial")
+		var cd: float = aliado.cds.get(chave, 0.0)
+		if bd["tipo"] == "especial":
+			var pronto := aliado.f.carga >= aliado.f.carga_max
+			b.modulate = Color(1.3, 1.15, 0.6) if pronto else Color(1, 1, 1, 0.55)
+			b.text = bd["rot"] if pronto else "%s  %d/%d" % [bd["rot"], aliado.f.carga, aliado.f.carga_max]
+		elif cd > 0.05:
+			b.modulate = Color(1, 1, 1, 0.5)
+			b.text = "%s  %.1fs" % [bd["rot"], cd]
+		else:
+			b.modulate = Color.WHITE
+			b.text = bd["rot"]
+	# números flutuantes
+	for fl in _flutuantes.duplicate():
+		fl["t"] += dt
+		var l: Label = fl["l"]
+		if fl["t"] > 1.1 or not is_instance_valid(fl["a"]):
+			l.queue_free()
+			_flutuantes.erase(fl)
+			continue
+		l.reset_size()
+		var p := _tela(fl["a"]) + Vector2(fl["dx"] - l.size.x / 2.0, -30.0 - 50.0 * fl["t"])
+		l.position = p
+		l.modulate.a = clampf(1.6 - fl["t"] * 1.5, 0, 1)

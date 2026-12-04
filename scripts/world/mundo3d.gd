@@ -118,6 +118,8 @@ func _ambiente() -> void:
 
 func _foco() -> Vector3:
 	var p: Vector2 = w.jogador.position
+	if w.foco_camera != Vector2.INF:
+		p = w.foco_camera
 	return p3(p, 0.0)
 
 
@@ -373,8 +375,26 @@ func _sincronizar_modelo(a: Actor) -> void:
 	cena.scale = Vector3.ONE * esc
 	var base := p3(a.position, _altura_px(a.position))
 	cena.position = base
+	sb.position = base + Vector3(0.0, 0.025, 0.0)
+	sb.scale = Vector3(alt_mundo * 0.9, 1.0, alt_mundo * 0.6)
+	sb.visible = a.visible
 	var mov: Vector2 = a.position - L[3]
 	L[3] = a.position
+	if a.has_meta("olhar_para"):
+		var op: Vector2 = a.get_meta("olhar_para") - a.position
+		if op.length() > 0.5:
+			cena.rotation.y = lerp_angle(cena.rotation.y, atan2(op.x, op.y), 0.3)
+	if a.has_meta("anim_unica") and ap:
+		var nome_a: String = a.get_meta("anim_unica")
+		a.remove_meta("anim_unica")
+		if ap.has_animation(nome_a):
+			ap.play(nome_a, 0.05)
+			L[4] = -ap.get_animation(nome_a).length  # segura a animação até acabar
+	if L[4] < 0.0:
+		L[4] = minf(0.0, L[4] + get_process_delta_time())
+		if L[4] < 0.0:
+			cena.visible = a.visible
+			return
 	if mov.length() > 0.4:
 		var alvo := atan2(mov.x, mov.y)  # frente do modelo = +Z
 		cena.rotation.y = lerp_angle(cena.rotation.y, alvo, 0.25)
@@ -386,9 +406,6 @@ func _sincronizar_modelo(a: Actor) -> void:
 		if ap.has_animation(anim) and ap.current_animation != anim:
 			ap.play(anim, 0.2)
 	cena.visible = a.visible
-	sb.position = base + Vector3(0.0, 0.025, 0.0)
-	sb.scale = Vector3(alt_mundo * 0.9, 1.0, alt_mundo * 0.6)
-	sb.visible = a.visible
 
 
 func _novo_ator(a: Actor) -> void:
