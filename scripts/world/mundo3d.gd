@@ -137,6 +137,17 @@ func projetar(p: Vector2, altura := 2.2) -> Vector2:
 	return cam.unproject_position(p3(p, _altura_px(p) + altura))
 
 
+## Posição na tela (mouse) → ponto 2D do mundo, cruzando o raio da câmera com o chão.
+func tela_para_mundo(tela: Vector2, altura := 0.0) -> Vector2:
+	var o := cam.project_ray_origin(tela)
+	var d := cam.project_ray_normal(tela)
+	if absf(d.y) < 0.0001:
+		return Vector2.INF
+	var t := (altura - o.y) / d.y
+	var q := o + d * t
+	return Vector2(q.x * T, q.z * T)
+
+
 func _altura_tile(x: int, y: int) -> float:
 	return ALT_PLATO if w.ch(x, y) == "#" else 0.0
 

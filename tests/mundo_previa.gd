@@ -114,6 +114,9 @@ func _rodar() -> void:
 		if w.batalha == null:
 			w.iniciar_batalha(sd["a"], sd)
 		await esperar(0.6)
+		if w.batalha and w.projetar.is_valid():
+			get_viewport().warp_mouse(w.projetar.call(w.batalha.selvagem.a.position + Vector2(-60, 140), 0.0))
+		await esperar(0.3)
 		await foto("luta_01_inicio")
 		var bt = w.batalha
 		var fotos := 0
@@ -125,6 +128,8 @@ func _rodar() -> void:
 				break
 			var al = bt.aliado
 			var se = bt.selvagem
+			if bt.mira_mouse and w.projetar.is_valid():
+				get_viewport().warp_mouse(w.projetar.call(se.a.position, 0.0))
 			# jogador-robô: aproxima, ataca, esquiva quando vê o aviso
 			if se.estado == "preparo" and se.t < 0.3 and al.estado in ["livre", "recupera"]:
 				if fotos < 2 and se.t > 0.15:

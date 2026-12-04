@@ -29,6 +29,7 @@ var _decal: Node2D       # desenhos no chão (avisos, arena)
 var hud: CanvasLayer
 var _h := {}              # elementos do HUD
 var _flutuantes: Array = []
+var mira_mouse := false   # no PC, o mouse aponta a direção dos golpes do Faun
 
 
 class Comb:
@@ -96,6 +97,7 @@ func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
 	_decal.draw.connect(_desenhar_chao)
 	var camada: Node = _camada_chao()
 	camada.add_child(_decal)
+	mira_mouse = not Game.toque()
 	_montar_hud()
 	_mensagem("%s selvagem, nível %d!" % [selvagem.f.nome, selvagem.f.nivel], UIKit.DOURADO)
 	selvagem.estado = "recupera"
@@ -118,6 +120,23 @@ func _camada_chao() -> Node:
 	if n == null and w.m3d and w.m3d.vp:
 		n = w.m3d.vp.get_node_or_null("DecalquesChao")
 	return n if n else w.mundo
+
+
+## Ponto do mapa sob o mouse.
+func mouse_mundo() -> Vector2:
+	var tela := get_viewport().get_mouse_position()
+	if w.m3d:
+		return w.m3d.tela_para_mundo(tela, w.m3d._altura_px(aliado.a.position))
+	return w.get_canvas_transform().affine_inverse() * tela
+
+
+## Direção do Faun até o mouse (ou a direção atual se o mouse estiver em cima dele).
+func dir_mouse() -> Vector2:
+	var m := mouse_mundo()
+	if m == Vector2.INF:
+		return aliado.olhar
+	var d := m - aliado.a.position
+	return d.normalized() if d.length() > 8.0 else aliado.olhar
 
 
 func oponente(k: Comb) -> Comb:
@@ -226,7 +245,9 @@ func _controle_jogador(dt: float) -> void:
 		else:
 			k.a.andando = false
 			var para := selvagem.a.position - k.a.position
-			if para.length() > 1.0:
+			if mira_mouse:
+				k.olhar = dir_mouse()
+			elif para.length() > 1.0:
 				k.olhar = k.olhar.slerp(para.normalized(), clampf(dt * 6.0, 0, 1))
 	else:
 		k.a.andando = k.estado == "esquiva"
@@ -235,7 +256,14 @@ func _controle_jogador(dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	if not ativa or _fim or Game.bloqueado():
 		return
-	if e.is_action_pressed("atacar"):
+	if mira_mouse and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		var sob := get_viewport().gui_get_hovered_control()
+		if sob != null and sob.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			return  # clique num botão do HUD
+		acao("basico")
+	elif mira_mouse and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		acao("esquiva")
+	elif e.is_action_pressed("atacar"):
 		acao("basico")
 	elif e.is_action_pressed("esquivar"):
 		acao("esquiva")
@@ -349,7 +377,9 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 	k.acertou = false
 	var alvo := oponente(k)
 	var para := alvo.a.position - k.a.position
-	if para.length() < 450.0 and para.length() > 1.0:
+	if k.lado == "aliado" and mira_mouse:
+		k.olhar = dir_mouse()   # o golpe vai para onde o mouse aponta
+	elif para.length() < 450.0 and para.length() > 1.0:
 		k.olhar = para.normalized()   # mira suave no oponente
 	k.estado = "preparo"
 	if k.lado == "selvagem" and _tipo(g) == "proprio":
@@ -802,6 +832,18 @@ func _mostrar_progresso(res: Dictionary) -> void:
 # visuais
 # =====================================================================
 func _desenhar_chao() -> void:
+	# mira do mouse: seta no chão saindo do Faun
+	if mira_mouse and not _fim:
+		var o := aliado.a.position
+		var d := aliado.olhar
+		var lado := Vector2(-d.y, d.x)
+		var ini := o + d * 50.0
+		var fim := o + d * 120.0
+		_decal.draw_line(ini, fim, Color(1, 1, 1, 0.75), 6.0)
+		_decal.draw_colored_polygon(PackedVector2Array([fim + d * 26.0, fim + lado * 16.0, fim - lado * 16.0]), Color(1, 1, 1, 0.85))
+		var m := mouse_mundo()
+		if m != Vector2.INF:
+			_decal.draw_arc(m, 22.0, 0, TAU, 24, Color(1, 1, 1, 0.7), 3.0)
 	# limite da arena
 	var r := float(c("raio_arena", 480))
 	_decal.draw_arc(centro, r, 0, TAU, 96, Color(1, 0.85, 0.3, 0.55), 5)
@@ -1002,7 +1044,7 @@ func _montar_botoes(raiz: Control) -> void:
 	fug.pressed.connect(acao.bind("fugir", 0))
 	col.add_child(fug)
 	if not toque:
-		var dica := UIKit.label("WASD move o Faun · J ataca · 1-3 habilidades · Q especial · K/Espaço esquiva", 15, UIKit.TEXTO_SUAVE, true)
+		var dica := UIKit.label("WASD move o Faun · mouse mira · clique esquerdo (ou J) ataca · 1-3 habilidades · Q especial · clique direito/Espaço esquiva", 15, UIKit.TEXTO_SUAVE, true)
 		dica.position = Vector2(24, 690)
 		raiz.add_child(dica)
 
