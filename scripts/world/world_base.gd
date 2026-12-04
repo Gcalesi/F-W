@@ -147,6 +147,7 @@ func criar_parceiro(pos: Vector2) -> void:
 	parceiro.setup(GameData.tex(d["arte"]), GameData.altura_faun(Game.inicial_id, altura_parceiro))
 	parceiro.position = pos
 	parceiro.name = "Parceiro"
+	parceiro.set_meta("faun_id", Game.inicial_id)
 	mundo.add_child(parceiro)
 	parceiro.definir_prof(escala_em(pos.y))
 	_rastro.clear()

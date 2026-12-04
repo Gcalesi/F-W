@@ -102,12 +102,18 @@ func _ambiente() -> void:
 	env.background_color = Color("8fc6e8")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = 0.8
 	env.fog_enabled = true
 	env.fog_light_color = Color("a9cfe6")
 	env.fog_density = 0.006
 	env.fog_sky_affect = 0.0
 	we.environment = env
 	add_child(we)
+	# luz do sol: só os modelos 3D (Fauns) usam sombreamento; o resto é sem luz
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-55, -35, 0)
+	sol.light_energy = 0.7
+	add_child(sol)
 
 
 func _foco() -> Vector3:
@@ -330,6 +336,9 @@ func _sincronizar_atores() -> void:
 				n.queue_free()
 			_atores.erase(a)
 			continue
+		if _atores[a].size() > 2:
+			_sincronizar_modelo(a)
+			continue
 		var s3: Sprite3D = _atores[a][0]
 		var sb: MeshInstance3D = _atores[a][1]
 		var sp: Sprite2D = a.sprite
@@ -350,7 +359,62 @@ func _sincronizar_atores() -> void:
 		sb.visible = a.visible
 
 
+## Fauns que já têm modelo 3D (assets/modelos3d/<id>.glb) aparecem em 3D, animados.
+const ALTURA_MODELO := 1.25  # altura do corpo no .glb (20 unidades do gerador ÷ 16)
+
+
+func _sincronizar_modelo(a: Actor) -> void:
+	var L: Array = _atores[a]
+	var cena: Node3D = L[0]
+	var sb: MeshInstance3D = L[1]
+	var ap: AnimationPlayer = L[2]
+	var alt_mundo := a.altura * a.escala_prof / T
+	var esc := alt_mundo / ALTURA_MODELO * 1.15
+	cena.scale = Vector3.ONE * esc
+	var base := p3(a.position, _altura_px(a.position))
+	cena.position = base
+	var mov: Vector2 = a.position - L[3]
+	L[3] = a.position
+	if mov.length() > 0.4:
+		var alvo := atan2(mov.x, mov.y)  # frente do modelo = +Z
+		cena.rotation.y = lerp_angle(cena.rotation.y, alvo, 0.25)
+		L[4] = 0.15
+	else:
+		L[4] = maxf(0.0, L[4] - get_process_delta_time())
+	if ap:
+		var anim := "walk" if L[4] > 0.0 else "idle"
+		if ap.has_animation(anim) and ap.current_animation != anim:
+			ap.play(anim, 0.2)
+	cena.visible = a.visible
+	sb.position = base + Vector3(0.0, 0.025, 0.0)
+	sb.scale = Vector3(alt_mundo * 0.9, 1.0, alt_mundo * 0.6)
+	sb.visible = a.visible
+
+
 func _novo_ator(a: Actor) -> void:
+	var fid: String = a.get_meta("faun_id", "")
+	var caminho := "res://assets/modelos3d/%s.glb" % fid
+	if fid != "" and ResourceLoader.exists(caminho):
+		var cena: Node3D = (load(caminho) as PackedScene).instantiate()
+		add_child(cena)
+		var sb0 := MeshInstance3D.new()
+		sb0.mesh = _plano_sombra
+		sb0.material_override = _mat_sombra
+		add_child(sb0)
+		var ap: AnimationPlayer = cena.find_child("AnimationPlayer", true, false)
+		for mi in cena.find_children("*", "MeshInstance3D", true, false):
+			for i in (mi as MeshInstance3D).get_surface_override_material_count():
+				var m := (mi as MeshInstance3D).mesh.surface_get_material(i)
+				if m is BaseMaterial3D:
+					m = m.duplicate()
+					m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+					(mi as MeshInstance3D).set_surface_override_material(i, m)
+		if ap:
+			for nome in ["idle", "walk"]:
+				if ap.has_animation(nome):
+					ap.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+		_atores[a] = [cena, sb0, ap, a.position, 0.0]
+		return
 	var s3 := Sprite3D.new()
 	s3.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	s3.shaded = false

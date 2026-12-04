@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "faun-world",
+  "name": "faun-world",
+  "assets": {
+    "piglek": {
+      "name": "piglek",
+      "model": "assets/piglek/model.bbmodel",
+      "scripts": "scripts/piglek",
+      "variants": {
+        "default": {
+          "path": "assets/piglek/texture.png"
+        }
+      },
+      "default_variant": "default",
+      "texture_filter": "linear"
+    }
+  }
+}
