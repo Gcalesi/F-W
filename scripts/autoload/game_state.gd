@@ -218,7 +218,7 @@ func registrar(reg: Dictionary) -> void:
 # ---------- modais / bloqueio de controle ----------
 ## Controles de toque: automático em celular/tablet; "-- --toque" força no desktop.
 func toque() -> bool:
-	return OS.has_feature("mobile") or "--toque" in OS.get_cmdline_user_args()
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") or "--toque" in OS.get_cmdline_user_args()
 
 
 func abrir_modal() -> void:

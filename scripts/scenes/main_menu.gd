@@ -38,6 +38,7 @@ func _ready() -> void:
 	linha.add_child(sair)
 	novo.pressed.connect(_nova)
 	sair.pressed.connect(func(): get_tree().quit())
+	sair.visible = not OS.has_feature("web")  # no navegador "sair" travaria a página
 	novo.grab_focus()
 
 	var rod := UIKit.label("Joystick à esquerda para andar · botão à direita para interagir · toque para avançar as falas" if Game.toque() else "Setas/WASD mover · E interagir · Enter confirmar · Esc voltar · F Faunpedia", 15, UIKit.TEXTO_SUAVE, true)
