@@ -1,0 +1,365 @@
+class_name Mundo3D
+extends Node3D
+## Visual 2,5D do mundo aberto. A lógica continua toda no mundo 2D (posições em pixels, colisão,
+## portões, encontros); esta camada só desenha:
+##  - chão: as camadas 2D de terreno (blocos, água, transições, névoa) são renderizadas num
+##    SubViewport em volta do jogador e aplicadas num plano 3D deitado;
+##  - paredões: blocos 3D com altura, topo e paredes com as texturas de cada bioma;
+##  - árvores, pedras, capim, cercas, prédios: imagens de pé viradas para a câmera (MultiMesh);
+##  - personagens: Sprite3D sincronizados com os atores 2D a cada quadro.
+## 1 unidade 3D = 1 bloco (64 px). x2D → X, y2D → Z.
+
+const T := 64.0
+const ALT_PLATO := 1.25
+const VP := 2048
+const CHAO_CAMADAS := ["FundoMar", "Blocos", "Agua", "Lava", "Platos", "Bordas", "DecalquesChao", "Nevoa"]
+
+var w  # cena do mundo (world.gd)
+var vp: SubViewport
+var cam2d: Camera2D
+var cam: Camera3D
+var chao: MeshInstance3D
+var _chunks := {}          # Vector2i -> Node3D
+var _atores := {}          # Actor -> [Sprite3D, MeshInstance3D sombra]
+var _mats_bloco := {}
+var _mats_bb := {}
+var _quad: QuadMesh
+var _plano_sombra: PlaneMesh
+var _mat_sombra: ShaderMaterial
+var _alvo_cam := Vector3.ZERO
+var tremor := 0.0
+
+
+static func p3(p: Vector2, h: float = 0.0) -> Vector3:
+	return Vector3(p.x / T, h, p.y / T)
+
+
+func setup(p_w) -> void:
+	w = p_w
+	name = "Mundo3D"
+	_quad = QuadMesh.new()
+	_quad.size = Vector2.ONE
+	_plano_sombra = PlaneMesh.new()
+	_plano_sombra.size = Vector2.ONE
+	_mat_sombra = ShaderMaterial.new()
+	_mat_sombra.shader = load("res://shaders/sombra_blob.gdshader")
+	_chao_viewport()
+	_ambiente()
+	# o desenho 2D do mundo (atores, objetos) fica escondido: só a lógica continua valendo
+	w.mundo.visible = false
+	var c2: Camera2D = w.jogador.get_node_or_null("Camera")
+	if c2:
+		c2.enabled = false
+	_estaticos(w.mundo, "cidade")
+	for k in w.chunks:
+		chunk_criado(k, w.chunks[k])
+	w.projetar = projetar
+	_alvo_cam = _foco()
+	_posicionar_camera(1.0)
+
+
+# ---------------- chão (SubViewport com as camadas 2D) ----------------
+func _chao_viewport() -> void:
+	vp = SubViewport.new()
+	vp.name = "ChaoVP"
+	vp.size = Vector2i(VP, VP)
+	vp.disable_3d = true
+	vp.transparent_bg = false
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	w.add_child(vp)
+	for nome in CHAO_CAMADAS:
+		var n: Node = w.get_node_or_null(nome)
+		if n:
+			w.remove_child(n)
+			vp.add_child(n)
+	cam2d = Camera2D.new()
+	cam2d.anchor_mode = Camera2D.ANCHOR_MODE_DRAG_CENTER
+	vp.add_child(cam2d)
+	cam2d.make_current()
+	chao = MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(VP / T, VP / T)
+	chao.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = vp.get_texture()
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	chao.material_override = m
+	add_child(chao)
+
+
+func _ambiente() -> void:
+	cam = Camera3D.new()
+	cam.fov = 42.0
+	cam.near = 0.3
+	cam.far = 90.0
+	add_child(cam)
+	cam.make_current()
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("8fc6e8")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.WHITE
+	env.fog_enabled = true
+	env.fog_light_color = Color("a9cfe6")
+	env.fog_density = 0.006
+	env.fog_sky_affect = 0.0
+	we.environment = env
+	add_child(we)
+
+
+func _foco() -> Vector3:
+	var p: Vector2 = w.jogador.position
+	return p3(p, 0.0)
+
+
+func _posicionar_camera(peso: float) -> void:
+	_alvo_cam = _alvo_cam.lerp(_foco(), peso)
+	var alvo := _alvo_cam + Vector3(0, 0.9, 0)
+	var t := alvo + Vector3(0, 9.4, 10.2)
+	if tremor > 0.0:
+		t += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * tremor * 0.12
+	cam.transform = Transform3D(Basis.looking_at(alvo - t, Vector3.UP), t)
+
+
+## Ponto 2D do mundo → posição na tela (para rótulos e balões).
+func projetar(p: Vector2, altura := 2.2) -> Vector2:
+	return cam.unproject_position(p3(p, _altura_px(p) + altura))
+
+
+func _altura_tile(x: int, y: int) -> float:
+	return ALT_PLATO if w.ch(x, y) == "#" else 0.0
+
+
+func _altura_px(p: Vector2) -> float:
+	return _altura_tile(floori(p.x / T), floori((p.y - 16.0) / T))
+
+
+func _process(dt: float) -> void:
+	if w.jogador == null:
+		return
+	var pj: Vector2 = w.jogador.position
+	cam2d.position = pj.round()
+	chao.position = Vector3(cam2d.position.x / T, 0.0, cam2d.position.y / T)
+	_posicionar_camera(clampf(dt * 6.0, 0.0, 1.0))
+	tremor = maxf(0.0, tremor - dt * 3.0)
+	_sincronizar_atores()
+
+
+# ---------------- paredões (blocos 3D) ----------------
+func _mat_bloco(tex: Texture2D) -> StandardMaterial3D:
+	if not _mats_bloco.has(tex):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = tex
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mats_bloco[tex] = m
+	return _mats_bloco[tex]
+
+
+func _quad_uv(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, uv0: Vector2, uv1: Vector2, cor: Color) -> void:
+	# a-b em cima, d-c embaixo (sentido horário visto de fora)
+	var uvs := [Vector2(uv0.x, uv0.y), Vector2(uv1.x, uv0.y), Vector2(uv1.x, uv1.y), Vector2(uv0.x, uv1.y)]
+	var vs := [a, b, c, d]
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_color(cor)
+		st.set_uv(uvs[i])
+		st.add_vertex(vs[i])
+
+
+func _bloco_chunk(k: Vector2i, pai: Node3D) -> void:
+	var sts := {}
+	var C: int = w.CHUNK
+	var platos: TileMapLayer = w.get_node_or_null("ChaoVP/Platos")
+	if platos == null:
+		platos = vp.get_node_or_null("Platos")
+	var h := ALT_PLATO
+	for y in range(k.y * C, mini(w.H, (k.y + 1) * C)):
+		for x in range(k.x * C, mini(w.W, (k.x + 1) * C)):
+			if w.ch(x, y) != "#":
+				continue
+			# topo
+			var sid := platos.get_cell_source_id(Vector2i(x, y)) if platos else -1
+			if sid >= 0:
+				var tex: Texture2D = (platos.tile_set.get_source(sid) as TileSetAtlasSource).texture
+				var co := Vector2(platos.get_cell_atlas_coords(Vector2i(x, y))) * T
+				var ts := tex.get_size()
+				if not sts.has(tex):
+					sts[tex] = _novo_st()
+				_quad_uv(sts[tex], Vector3(x, h, y), Vector3(x + 1, h, y), Vector3(x + 1, h, y + 1), Vector3(x, h, y + 1),
+					(co + Vector2(0.5, 0.5)) / ts, (co + Vector2(T - 0.5, T - 0.5)) / ts, Color.WHITE)
+			# paredes onde o vizinho não é paredão
+			var face: Array = w.celula_face(w.g.bi(x, y), x)
+			var ft: Texture2D = face[0]
+			var fc: Vector2 = Vector2(face[1]) * T
+			var fs := ft.get_size()
+			var u0 := (fc + Vector2(0.5, 0.5)) / fs
+			var u1 := (fc + Vector2(T - 0.5, T - 0.5)) / fs
+			if not sts.has(ft):
+				sts[ft] = _novo_st()
+			var st: SurfaceTool = sts[ft]
+			if w.ch(x, y + 1) != "#":  # sul (de frente para a câmera)
+				_quad_uv(st, Vector3(x, h, y + 1), Vector3(x + 1, h, y + 1), Vector3(x + 1, 0, y + 1), Vector3(x, 0, y + 1), u0, u1, Color(0.95, 0.95, 0.95))
+			if w.ch(x - 1, y) != "#":
+				_quad_uv(st, Vector3(x, h, y), Vector3(x, h, y + 1), Vector3(x, 0, y + 1), Vector3(x, 0, y), u0, u1, Color(0.72, 0.72, 0.78))
+			if w.ch(x + 1, y) != "#":
+				_quad_uv(st, Vector3(x + 1, h, y + 1), Vector3(x + 1, h, y), Vector3(x + 1, 0, y), Vector3(x + 1, 0, y + 1), u0, u1, Color(0.78, 0.76, 0.8))
+			if w.ch(x, y - 1) != "#":
+				_quad_uv(st, Vector3(x + 1, h, y), Vector3(x, h, y), Vector3(x, 0, y), Vector3(x + 1, 0, y), u0, u1, Color(0.65, 0.65, 0.72))
+	if sts.is_empty():
+		return
+	var am := ArrayMesh.new()
+	for tex in sts:
+		var st: SurfaceTool = sts[tex]
+		st.commit(am)
+		am.surface_set_material(am.get_surface_count() - 1, _mat_bloco(tex))
+	var mi := MeshInstance3D.new()
+	mi.mesh = am
+	pai.add_child(mi)
+
+
+func _novo_st() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return st
+
+
+# ---------------- objetos de pé (MultiMesh por textura) ----------------
+func _mat_bb(tex: Texture2D, vento: bool) -> ShaderMaterial:
+	var chave := [tex, vento]
+	if not _mats_bb.has(chave):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/billboard.gdshader")
+		m.set_shader_parameter("tex", tex)
+		m.set_shader_parameter("vento", 0.11 if vento else 0.0)
+		_mats_bb[chave] = m
+	return _mats_bb[chave]
+
+
+func _estaticos(fonte: Node, _rotulo: String) -> Node3D:
+	var grupos := {}   # [tex, vento] -> Array de dados
+	var sombras: Array = []
+	for s in fonte.get_children():
+		if not (s is Sprite2D) or s.texture == null or not s.visible:
+			continue
+		var tex: Texture2D = s.texture
+		var p: Vector2 = s.position
+		var sc: Vector2 = s.scale
+		var ws := tex.get_width() * absf(sc.x)
+		var hs := tex.get_height() * absf(sc.y)
+		if String(tex.resource_path).contains("capim"):  # capim mais baixo: não esconde o explorador
+			ws *= 0.62
+			hs *= 0.62
+		var tx := floori(p.x / T)
+		var ty := floori((p.y - 16.0) / T)
+		var h := _altura_tile(tx, ty)
+		var vento: bool = s.material != null and s.material == w._mat_vento
+		var bloqueado := false
+		var bi: int = w.g.bi(tx, ty)
+		if bi != WorldGen.MAR and bi != 0 and not Game.liberado(WorldGen.BIOMAS[bi]):
+			bloqueado = true
+		var chave := [tex, vento]
+		if not grupos.has(chave):
+			grupos[chave] = []
+		var flip: bool = s.flip_h != (sc.x < 0)
+		grupos[chave].append({"pos": p3(p, h), "w": ws / T, "h": hs / T, "cx": s.offset.x / tex.get_width(), "cy": -s.offset.y / tex.get_height(),
+			"flip": -1.0 if flip else 1.0, "cor": Color(0.22, 0.2, 0.3) if bloqueado else Color.WHITE})
+		if ws > 50 and not String(tex.resource_path).contains("capim"):
+			sombras.append([p3(p, h + 0.02), ws / T])
+	var no := Node3D.new()
+	add_child(no)
+	for chave in grupos:
+		var lista: Array = grupos[chave]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = _quad
+		mm.instance_count = lista.size()
+		for i in lista.size():
+			var d: Dictionary = lista[i]
+			var b := Basis.from_scale(Vector3(d["w"], d["h"], 1.0))
+			mm.set_instance_transform(i, Transform3D(b, d["pos"]))
+			mm.set_instance_custom_data(i, Color(d["flip"], 1.0, d["cx"], d["cy"]))
+			mm.set_instance_color(i, d["cor"])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = _mat_bb(chave[0], chave[1])
+		no.add_child(mmi)
+	if not sombras.is_empty():
+		var mm2 := MultiMesh.new()
+		mm2.transform_format = MultiMesh.TRANSFORM_3D
+		mm2.mesh = _plano_sombra
+		mm2.instance_count = sombras.size()
+		for i in sombras.size():
+			var larg: float = sombras[i][1] * 0.6
+			mm2.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(larg, 1.0, larg * 0.5)), sombras[i][0] + Vector3(0.12, 0, 0.06)))
+		var mmi2 := MultiMeshInstance3D.new()
+		mmi2.multimesh = mm2
+		mmi2.material_override = _mat_sombra
+		no.add_child(mmi2)
+	return no
+
+
+func chunk_criado(k: Vector2i, n: Node2D) -> void:
+	if _chunks.has(k):
+		return
+	var no := _estaticos(n, "chunk")
+	_bloco_chunk(k, no)
+	_chunks[k] = no
+
+
+func chunk_removido(k: Vector2i) -> void:
+	if _chunks.has(k):
+		_chunks[k].queue_free()
+		_chunks.erase(k)
+
+
+# ---------------- personagens ----------------
+func _sincronizar_atores() -> void:
+	for a in w.mundo.get_children():
+		if a is Actor and not _atores.has(a):
+			_novo_ator(a)
+	for a in _atores.keys():
+		if not is_instance_valid(a) or not a.is_inside_tree():
+			for n in _atores[a]:
+				n.queue_free()
+			_atores.erase(a)
+			continue
+		var s3: Sprite3D = _atores[a][0]
+		var sb: MeshInstance3D = _atores[a][1]
+		var sp: Sprite2D = a.sprite
+		s3.texture = sp.texture
+		s3.hframes = sp.hframes
+		s3.vframes = sp.vframes
+		s3.frame = sp.frame
+		s3.flip_h = sp.flip_h != (sp.scale.x < 0)
+		s3.pixel_size = absf(sp.scale.y) / T
+		s3.offset = Vector2(sp.offset.x, -sp.offset.y)
+		s3.modulate = a.modulate * sp.modulate
+		s3.visible = a.visible
+		var base := p3(a.position, _altura_px(a.position))
+		s3.position = base + Vector3(sp.position.x / T, -sp.position.y / T, 0.0)
+		var larg := sp.texture.get_width() / float(maxi(1, sp.hframes)) * absf(sp.scale.x) / T * 0.55
+		sb.position = base + Vector3(0.08, 0.025, 0.04)
+		sb.scale = Vector3(larg, 1.0, larg * 0.5)
+		sb.visible = a.visible
+
+
+func _novo_ator(a: Actor) -> void:
+	var s3 := Sprite3D.new()
+	s3.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	s3.shaded = false
+	s3.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	s3.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	s3.centered = true
+	add_child(s3)
+	var sb := MeshInstance3D.new()
+	sb.mesh = _plano_sombra
+	sb.material_override = _mat_sombra
+	add_child(sb)
+	_atores[a] = [s3, sb]

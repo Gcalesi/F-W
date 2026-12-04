@@ -1,0 +1,29 @@
+{
+  "progressao": {
+    "_nota": "Níveis e XP. Faun inicial começa no nível 6. Selvagens: 1 a 8 no início; ao Faun inicial chegar no 10, 1 a 12; depois sobe a cada 'faixa_passo' níveis (topo = degrau + 2). XP para subir do nível L = xp_base × L^xp_expoente. Atributos × (1 + atributo_por_nivel × (nível − 6)).",
+    "nivel_inicial": 6, "nivel_max": 80,
+    "ascensoes": {"Jovem": 20, "Adulto": 45, "Ancião": 80},
+    "faixa_inicial_max": 8, "faixa_primeiro_degrau": 10, "faixa_passo": 5, "faixa_acima": 2,
+    "xp_base": 5.0, "xp_expoente": 1.5, "xp_por_nivel_vitoria": 4.0,
+    "xp_fator_min": 0.4, "xp_fator_max": 1.6, "xp_fator_expoente": 0.7,
+    "xp_equipe": 0.02, "atributo_por_nivel": 0.06,
+    "vinculo_por_batalha": 1.0, "vinculo_bonus_primeiro": 0.10,
+    "boss_nivel_bioma_inicial": 40
+  },
+  "mundo_aberto": true,
+  "_nota": "Ajustes rápidos da demo. Edite e rode de novo; não é preciso reabrir o editor. Tamanho dos Fauns: altura = base da cena × porte da espécie × escala do estágio, limitada pela altura e largura máximas de cada cena.",
+  "acoes_por_turno": 2,
+  "carga_por_habilidade": 1,
+  "nimbaru_chance_vale": 0.4,
+  "convite_apos_vitoria_sempre_aceito": true,
+  "efeitos_cartas_explorador_ativos": false,
+  "forcar_selvagem": "",
+  "velocidade_texto": 60.0,
+  "escala_estagio": {
+    "Bebê": 1.0,
+    "Jovem": 1.4,
+    "Adulto": 1.8
+  },
+  "batalha_altura_base": 165,
+  "batalha_altura_max": 330
+}

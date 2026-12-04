@@ -1,0 +1,37 @@
+; Engine configuration file.
+; Faun World — Primeira Expedição (demo)
+
+config_version=5
+
+[application]
+
+config/name="Faun World — Primeira Expedição"
+config/description="Demo jogável: laboratório do Dr. Felps, primeira trilha, primeira batalha e primeira captura."
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://assets/icone.png"
+config/quit_on_go_back=false
+
+[autoload]
+
+GameData="*res://scripts/autoload/game_data.gd"
+Game="*res://scripts/autoload/game_state.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=4
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=1
+textures/vram_compression/import_etc2_astc=true
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true

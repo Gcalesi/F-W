@@ -1,0 +1,287 @@
+extends Node
+## Estado da aventura: explorador, parceiro, equipe, Faunpedia e progresso da missão.
+
+signal equipe_mudou
+
+const CENAS := {
+	"menu": "res://scenes/main_menu.tscn",
+	"explorador": "res://scenes/explorer_select.tscn",
+	"lab": "res://scenes/lab.tscn",
+	"trilha": "res://scenes/trail.tscn",
+	"explorar": "res://scenes/explore.tscn",
+	"mundo": "res://scenes/world.tscn",
+	"batalha": "res://scenes/battle.tscn",
+	"final": "res://scenes/end_screen.tscn",
+}
+
+var explorador_id := ""
+var inicial_id := ""
+var bioma_id := ""
+var selvagem_id := ""          # encontro atual
+var equipe: Array = []         # [{id, papel, bioma, nivel, xp, vinculo}] (o 1º do Bonder anda com você)
+var selvagem_nivel := 1
+var faunpedia: Dictionary = {} # id -> {status, bioma}
+var registros: Array = []      # registros especiais (Bot Peralum)
+var tutorial_bioma_visto := false
+var pista_vista := false
+var missao_concluida := false
+var tentativas := 0
+var pos_mapa := Vector2.INF   # onde o explorador estava no mapa (volta após batalha/fuga)
+var visitou_mapa := false
+var aviso_mapa := ""
+var destino := ""
+var biomas_liberados: Array = []   # vazio = ainda não escolheu (tudo aberto); depois só os liberados              # bioma marcado no mapa do laboratório (pino no minimapa)
+var zona_atual := ""           # "cidade", id do bioma ou "mar"
+var mundo_gen: WorldGen        # mundo gerado (cache entre cenas)
+var rng := RandomNumberGenerator.new()
+
+var _modais := 0
+var _fechou_ms := 0
+var _fade: ColorRect
+var _camada: CanvasLayer
+var _trocando := false
+
+
+func _ready() -> void:
+	rng.randomize()
+	get_tree().root.theme = UIKit.tema()
+	_camada = CanvasLayer.new()
+	_camada.layer = 100
+	add_child(_camada)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camada.add_child(_fade)
+	# Robô de teste opcional: godot --path . -- --autoteste cenario=...
+	if "--vfx-previa" in OS.get_cmdline_user_args():
+		var vp = load("res://tests/vfx_previa.gd").new()
+		add_child(vp)
+	if "--tour" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/tour.gd").new())
+	if "--mundo-previa" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/mundo_previa.gd").new())
+	if "--autoteste" in OS.get_cmdline_user_args():
+		var t = load("res://tests/play_test.gd").new()
+		t.name = "AutoTeste"
+		add_child(t)
+
+
+# ---------- aventura ----------
+func nova_aventura() -> void:
+	explorador_id = ""
+	inicial_id = ""
+	bioma_id = ""
+	selvagem_id = ""
+	equipe.clear()
+	faunpedia.clear()
+	registros.clear()
+	tutorial_bioma_visto = false
+	pista_vista = false
+	missao_concluida = false
+	tentativas = 0
+	pos_mapa = Vector2.INF
+	visitou_mapa = false
+	aviso_mapa = ""
+	destino = ""
+	biomas_liberados = []
+	zona_atual = ""
+	_modais = 0
+
+
+func explorador() -> Dictionary:
+	return GameData.exploradores.get(explorador_id, {})
+
+
+func nome_inicial() -> String:
+	return GameData.faun(inicial_id).get("nome", "")
+
+
+func definir_inicial(id: String) -> void:
+	inicial_id = id
+	if not _na_equipe(id):
+		equipe.append({"id": id, "papel": "Parceiro inicial", "bioma": "", "nivel": int(Progressao.cfg("nivel_inicial")), "xp": 0.0, "vinculo": 0.0})
+	faunpedia[id] = {"status": "Parceiro inicial", "bioma": ""}
+	equipe_mudou.emit()
+
+
+func novo_encontro() -> void:
+	selvagem_id = GameData.sortear_selvagem(bioma_id, rng)
+	selvagem_nivel = Progressao.sortear_nivel(nivel_de(inicial_id), rng)
+
+
+func membro(id: String) -> Dictionary:
+	for e in equipe:
+		if e["id"] == id:
+			return e
+	return {}
+
+
+func nivel_de(id: String) -> int:
+	return int(membro(id).get("nivel", Progressao.cfg("nivel_inicial")))
+
+
+func forma_de(id: String) -> String:
+	return Progressao.forma(nivel_de(id))
+
+
+## Depois de cada batalha: vínculo de quem lutou e, na vitória, XP (2% para o resto da equipe).
+## Devolve o que mudou para a cena mostrar.
+func resultado_batalha(venceu: bool, lutador: String, nivel_selvagem: int) -> Dictionary:
+	var r := {"xp": 0, "nivel_antes": nivel_de(lutador), "nivel": nivel_de(lutador), "forma_antes": forma_de(lutador), "forma": forma_de(lutador), "vinculo": 0.0}
+	var m := membro(lutador)
+	if m.is_empty():
+		return r
+	var vb := float(Progressao.cfg("vinculo_por_batalha"))
+	if equipe[0]["id"] == lutador:
+		vb *= 1.0 + float(Progressao.cfg("vinculo_bonus_primeiro"))
+	m["vinculo"] = float(m.get("vinculo", 0.0)) + vb
+	r["vinculo"] = vb
+	if venceu:
+		var xp := Progressao.xp_vitoria(int(m["nivel"]), nivel_selvagem)
+		r["xp"] = xp
+		for e in equipe:
+			_ganhar_xp(e, xp if e == m else xp * float(Progressao.cfg("xp_equipe")))
+	r["nivel"] = nivel_de(lutador)
+	r["forma"] = forma_de(lutador)
+	equipe_mudou.emit()
+	return r
+
+
+func _ganhar_xp(e: Dictionary, xp: float) -> void:
+	var nmax := int(Progressao.cfg("nivel_max"))
+	if int(e.get("nivel", 1)) >= nmax:
+		return
+	e["xp"] = float(e.get("xp", 0.0)) + xp
+	while int(e["nivel"]) < nmax and e["xp"] >= Progressao.xp_para_subir(int(e["nivel"])):
+		e["xp"] -= Progressao.xp_para_subir(int(e["nivel"]))
+		e["nivel"] = int(e["nivel"]) + 1
+
+
+## O bioma atual tem mapa explorável (encontros aleatórios)?
+func modo_exploracao() -> bool:
+	return mundo_aberto() or GameData.bioma(bioma_id).has("mapa")
+
+
+## Bioma liberado para o jogador? A cidade e o mar nunca bloqueiam.
+func liberado(bid: String) -> bool:
+	return bid == "cidade" or bid == "mar" or biomas_liberados.is_empty() or bid in biomas_liberados
+
+
+func mundo_aberto() -> bool:
+	return bool(GameData.cfg("mundo_aberto", true))
+
+
+func cena_bioma() -> String:
+	if mundo_aberto():
+		return "mundo"
+	return "explorar" if modo_exploracao() else "trilha"
+
+
+func mundo() -> WorldGen:
+	if mundo_gen == null:
+		mundo_gen = WorldGen.new()
+		mundo_gen.gerar(GameData.mundo)
+	return mundo_gen
+
+
+func avistar(id: String) -> void:
+	if not faunpedia.has(id) or faunpedia[id]["status"] == "":
+		faunpedia[id] = {"status": "Avistado", "bioma": bioma_id}
+
+
+## Registra a captura uma única vez. Retorna false se já estava na equipe.
+func capturar(id: String) -> bool:
+	if _na_equipe(id):
+		return false
+	equipe.append({"id": id, "papel": "Equipe" if missao_concluida else "Primeira captura", "bioma": bioma_id, "nivel": selvagem_nivel, "xp": 0.0, "vinculo": 0.0})
+	faunpedia[id] = {"status": "Capturado", "bioma": bioma_id}
+	missao_concluida = true
+	equipe_mudou.emit()
+	return true
+
+
+func _na_equipe(id: String) -> bool:
+	for e in equipe:
+		if e["id"] == id:
+			return true
+	return false
+
+
+func registrar(reg: Dictionary) -> void:
+	for r in registros:
+		if r["id"] == reg["id"]:
+			return
+	registros.append(reg)
+
+
+# ---------- modais / bloqueio de controle ----------
+## Controles de toque: automático em celular/tablet; "-- --toque" força no desktop.
+func toque() -> bool:
+	return OS.has_feature("mobile") or "--toque" in OS.get_cmdline_user_args()
+
+
+func abrir_modal() -> void:
+	_modais += 1
+
+
+func fechar_modal() -> void:
+	_modais = maxi(0, _modais - 1)
+	if _modais == 0:
+		_fechou_ms = Time.get_ticks_msec()
+
+
+## True logo após fechar uma fala/painel: evita que o mesmo E dispare outra ação.
+func recem_fechado() -> bool:
+	return Time.get_ticks_msec() - _fechou_ms < 350
+
+
+func bloqueado() -> bool:
+	return _modais > 0 or _trocando
+
+
+# ---------- cenas ----------
+func ir(cena: String) -> void:
+	if _trocando:
+		return
+	_trocando = true
+	_modais = 0
+	_fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.35)
+	await tw.finished
+	get_tree().change_scene_to_file(CENAS[cena])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.35)
+	await tw2.finished
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_trocando = false
+
+
+## Camada de interface por cima da cena atual (um Control com o tema do jogo dentro de uma CanvasLayer).
+func camada_ui() -> Control:
+	var cena := get_tree().current_scene
+	var c := cena.get_node_or_null("UILayer/Raiz")
+	if c == null:
+		var l := CanvasLayer.new()
+		l.name = "UILayer"
+		l.layer = 10
+		cena.add_child(l)
+		c = Control.new()
+		c.name = "Raiz"
+		c.theme = get_tree().root.theme
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.position = Vector2.ZERO
+		c.size = Vector2(1280, 720)
+		l.add_child(c)
+	return c
+
+
+func abrir_faunpedia(foco: String = "", so_ficha: bool = false) -> Node:
+	var fp = load("res://scripts/ui/faunpedia.gd").new()
+	fp.foco = foco
+	fp.so_ficha = so_ficha
+	camada_ui().add_child(fp)
+	return fp

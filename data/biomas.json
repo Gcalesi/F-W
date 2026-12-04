@@ -1,0 +1,539 @@
+{
+  "_nota": "Bônus por papel conforme as cartas de bioma. Nesta missão só Aliado e Selvagem são aplicados. 'trilha' define a área caminhável (polígono em pixels 1280x720), o ponto da pista e o ponto do selvagem — ajustável por Gah. Biomas com 'mapa' usam a exploração livre (mapa 2D em blocos, encontros aleatórios no capim); os demais usam a trilha curta.",
+  "ordem": [
+    "vale",
+    "lagoa",
+    "penhascos",
+    "floresta",
+    "canion",
+    "caldeira"
+  ],
+  "vale": {
+    "nome": "Vale dos Trovões",
+    "elemento": "raio",
+    "fundo": "res://assets/biomas/vale.jpg",
+    "carta": "res://assets/biomas/vale_carta.jpg",
+    "carta_bioma": "res://assets/biomas/vale_bioma_carta.jpg",
+    "bonus": {
+      "aliado": {
+        "ataque": 5
+      },
+      "selvagem": {
+        "ataque": 3
+      },
+      "bot": {
+        "ataque": 5
+      },
+      "boss": {
+        "ataque": 8
+      }
+    },
+    "pista": "Um clarão curto passa entre dois talos e revela algo se mexendo atrás deles.",
+    "selvagens": [
+      "trovandu",
+      "quivolt",
+      "nimbaru"
+    ],
+    "cor": "#f2c230",
+    "trilha": {
+      "area": [
+        [
+          430,
+          720
+        ],
+        [
+          520,
+          560
+        ],
+        [
+          560,
+          440
+        ],
+        [
+          600,
+          330
+        ],
+        [
+          690,
+          330
+        ],
+        [
+          740,
+          440
+        ],
+        [
+          800,
+          560
+        ],
+        [
+          900,
+          720
+        ]
+      ],
+      "entrada": [
+        660,
+        660
+      ],
+      "pista": [
+        585,
+        470
+      ],
+      "selvagem": [
+        645,
+        360
+      ],
+      "escala_longe": 0.45,
+      "escala_perto": 1.0
+    },
+    "reacao": "arrepia o pelo quando um estalo elétrico corre entre os talos.",
+    "reacao_parceiro": "%s solta uma faísca curiosa e fareja o clarão.",
+    "fundo_batalha": "res://assets/biomas/batalha_vale.jpg"
+  },
+  "lagoa": {
+    "nome": "Lagoa Cristalina",
+    "elemento": "agua",
+    "fundo": "res://assets/biomas/lagoa.jpg", "fundo_batalha": "res://assets/biomas/batalha_lagoa.jpg",
+    "carta": "res://assets/biomas/lagoa_carta.jpg",
+    "carta_bioma": "res://assets/biomas/lagoa_bioma_carta.jpg",
+    "bonus": {
+      "aliado": {
+        "defesa": 2,
+        "vida": 3
+      },
+      "selvagem": {
+        "defesa": 2,
+        "vida": 1
+      },
+      "bot": {
+        "defesa": 1,
+        "vida": 1
+      },
+      "boss": {
+        "defesa": 5,
+        "vida": 2
+      }
+    },
+    "pista": "Uma sequência de círculos na superfície termina junto à margem.",
+    "selvagens": [
+      "pluvim",
+      "pearlum"
+    ],
+    "cor": "#3fa9f5",
+    "trilha": {
+      "area": [
+        [
+          150,
+          720
+        ],
+        [
+          240,
+          640
+        ],
+        [
+          300,
+          560
+        ],
+        [
+          330,
+          470
+        ],
+        [
+          520,
+          430
+        ],
+        [
+          760,
+          430
+        ],
+        [
+          980,
+          440
+        ],
+        [
+          1150,
+          450
+        ],
+        [
+          1150,
+          500
+        ],
+        [
+          960,
+          600
+        ],
+        [
+          860,
+          640
+        ],
+        [
+          800,
+          720
+        ]
+      ],
+      "entrada": [
+        430,
+        670
+      ],
+      "pista": [
+        330,
+        500
+      ],
+      "selvagem": [
+        1060,
+        450
+      ],
+      "escala_longe": 0.6,
+      "escala_perto": 1.0
+    },
+    "reacao": "brinca com os respingos na beira da água.",
+    "reacao_parceiro": "%s se inclina sobre a água e observa os círculos."
+  },
+  "penhascos": {
+    "nome": "Penhascos do Vendaval",
+    "elemento": "ar",
+    "fundo": "res://assets/biomas/penhascos.jpg", "fundo_batalha": "res://assets/biomas/batalha_penhascos.jpg",
+    "carta": "res://assets/biomas/penhascos_carta.jpg",
+    "carta_bioma": "res://assets/biomas/penhascos_bioma_carta.jpg",
+    "bonus": {
+      "aliado": {
+        "ataque": 2,
+        "defesa": 3
+      },
+      "selvagem": {
+        "ataque": 2,
+        "defesa": 2
+      },
+      "bot": {
+        "ataque": 1,
+        "defesa": 1
+      },
+      "boss": {
+        "ataque": 3,
+        "defesa": 4
+      }
+    },
+    "pista": "As folhas sobem de repente na curva abrigada do vento.",
+    "selvagens": [
+      "sinfonix",
+      "ecolito"
+    ],
+    "cor": "#a9dcff",
+    "trilha": {
+      "area": [
+        [
+          200,
+          720
+        ],
+        [
+          300,
+          600
+        ],
+        [
+          420,
+          500
+        ],
+        [
+          560,
+          400
+        ],
+        [
+          700,
+          330
+        ],
+        [
+          820,
+          330
+        ],
+        [
+          760,
+          420
+        ],
+        [
+          640,
+          520
+        ],
+        [
+          560,
+          620
+        ],
+        [
+          560,
+          720
+        ]
+      ],
+      "entrada": [
+        370,
+        660
+      ],
+      "pista": [
+        470,
+        520
+      ],
+      "selvagem": [
+        740,
+        370
+      ],
+      "escala_longe": 0.5,
+      "escala_perto": 1.0
+    },
+    "reacao": "se equilibra contra uma rajada de vento.",
+    "reacao_parceiro": "%s firma as patas contra o vento e olha para cima."
+  },
+  "floresta": {
+    "nome": "Floresta Primordial",
+    "elemento": "folha",
+    "fundo": "res://assets/biomas/floresta.jpg", "fundo_batalha": "res://assets/biomas/batalha_floresta.jpg",
+    "carta": "res://assets/biomas/floresta_carta.jpg",
+    "carta_bioma": "res://assets/biomas/floresta_bioma_carta.jpg",
+    "bonus": {
+      "aliado": {
+        "vida": 4
+      },
+      "selvagem": {
+        "vida": 4
+      },
+      "bot": {
+        "vida": 2
+      },
+      "boss": {
+        "vida": 6
+      }
+    },
+    "pista": "Um broto amassado acaba de voltar ao lugar. O próximo ainda está se mexendo.",
+    "selvagens": [
+      "viridonte",
+      "bamburu"
+    ],
+    "cor": "#5cc93a",
+    "trilha": {
+      "area": [
+        [
+          300,
+          720
+        ],
+        [
+          430,
+          560
+        ],
+        [
+          520,
+          420
+        ],
+        [
+          590,
+          300
+        ],
+        [
+          700,
+          300
+        ],
+        [
+          760,
+          420
+        ],
+        [
+          860,
+          560
+        ],
+        [
+          1000,
+          720
+        ]
+      ],
+      "entrada": [
+        640,
+        660
+      ],
+      "pista": [
+        520,
+        470
+      ],
+      "selvagem": [
+        650,
+        340
+      ],
+      "escala_longe": 0.45,
+      "escala_perto": 1.0
+    },
+    "reacao": "fareja um broto que acabou de se abrir.",
+    "reacao_parceiro": "%s cheira o broto amassado e aponta para frente."
+  },
+  "canion": {
+    "nome": "Cânion Ancestral",
+    "elemento": "terra",
+    "fundo": "res://assets/biomas/canion.jpg",
+    "carta": "res://assets/biomas/canion_carta.jpg",
+    "carta_bioma": "res://assets/biomas/canion_bioma_carta.jpg",
+    "bonus": {
+      "aliado": {
+        "defesa": 5
+      },
+      "selvagem": {
+        "defesa": 3
+      },
+      "bot": {
+        "defesa": 2
+      },
+      "boss": {
+        "defesa": 6
+      }
+    },
+    "pista": "Pedrinhas ainda rolam de uma saliência acima da trilha.",
+    "selvagens": [
+      "monolisco",
+      "taturocha",
+      "soru",
+      "buterock"
+    ],
+    "cor": "#d98a3a",
+    "trilha": {
+      "area": [
+        [
+          150,
+          720
+        ],
+        [
+          300,
+          560
+        ],
+        [
+          470,
+          400
+        ],
+        [
+          560,
+          300
+        ],
+        [
+          760,
+          300
+        ],
+        [
+          860,
+          400
+        ],
+        [
+          1020,
+          560
+        ],
+        [
+          1150,
+          720
+        ]
+      ],
+      "entrada": [
+        640,
+        660
+      ],
+      "pista": [
+        430,
+        470
+      ],
+      "selvagem": [
+        690,
+        350
+      ],
+      "escala_longe": 0.45,
+      "escala_perto": 1.0
+    },
+    "reacao": "vigia as pedrinhas que ainda rolam da saliência.",
+    "reacao_parceiro": "%s olha para a saliência e dá um passinho para trás.",
+    "mapa": {
+      "arquivo": "res://data/mapas/canion.txt",
+      "atlas": "res://assets/mapa/canion_grade.png",
+      "chance_por_passo": 0.12,
+      "passos_de_graca": 3
+    },
+    "fundo_batalha": "res://assets/biomas/batalha_canion.jpg"
+  },
+  "caldeira": {
+    "nome": "Caldeira Escarlate",
+    "elemento": "fogo",
+    "fundo": "res://assets/biomas/caldeira.jpg", "fundo_batalha": "res://assets/biomas/batalha_caldeira.jpg",
+    "carta": "res://assets/biomas/caldeira_carta.jpg",
+    "carta_bioma": "res://assets/biomas/caldeira_bioma_carta.jpg",
+    "bonus": {
+      "aliado": {
+        "ataque": 4
+      },
+      "selvagem": {
+        "ataque": 3
+      },
+      "bot": {
+        "ataque": 3
+      },
+      "boss": {
+        "ataque": 8
+      }
+    },
+    "pista": "Há marcas recentes na cinza fria. Elas contornam uma pedra aquecida.",
+    "selvagens": [
+      "brasata",
+      "carvoque"
+    ],
+    "cor": "#ff5a2a",
+    "trilha": {
+      "area": [
+        [
+          250,
+          720
+        ],
+        [
+          400,
+          560
+        ],
+        [
+          520,
+          420
+        ],
+        [
+          600,
+          300
+        ],
+        [
+          760,
+          300
+        ],
+        [
+          840,
+          420
+        ],
+        [
+          960,
+          560
+        ],
+        [
+          1100,
+          720
+        ]
+      ],
+      "entrada": [
+        640,
+        660
+      ],
+      "pista": [
+        800,
+        470
+      ],
+      "selvagem": [
+        670,
+        345
+      ],
+      "escala_longe": 0.45,
+      "escala_perto": 1.0
+    },
+    "reacao": "se aquece encostado numa pedra quente.",
+    "reacao_parceiro": "%s encosta o focinho nas marcas e segue o rastro."
+  },
+  "arena": {
+    "_nota": "Arena Faun da Cidade Central (fora de 'ordem': não aparece no mapa). Sem bônus de habitat.",
+    "nome": "Arena Faun",
+    "elemento": "",
+    "fundo": "res://assets/cidade/batalha_arena.jpg",
+    "fundo_batalha": "res://assets/cidade/batalha_arena.jpg",
+    "carta": "res://assets/cidade/batalha_arena.jpg",
+    "cor": "#1f8fe8",
+    "bonus": {"aliado": {}, "selvagem": {}, "bot": {}, "boss": {}},
+    "selvagens": ["bamburu", "brasata", "buterock", "carvoque", "ecolito", "monolisco", "nimbaru", "pearlum", "pluvim", "quivolt", "sinfonix", "soru", "taturocha", "trovandu", "viridonte"]
+  }
+}

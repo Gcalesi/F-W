@@ -1,0 +1,114 @@
+# Faun World — Primeira Expedição (demo Godot 4.7)
+
+## Como rodar
+1. Abra o **Godot 4.7** (testado no 4.7.1), clique em **Importar** e escolha `project.godot` nesta pasta.
+2. Na primeira abertura, o editor importa as artes (alguns segundos).
+3. Aperte **F5** (Executar projeto). A demo começa no menu principal, em **Nova aventura**.
+
+## Android
+- O APK de teste (`FaunWorld_PrimeiraExpedicao.apk`) é assinado com uma chave de depuração. Para instalar, permita "instalar apps desconhecidos" no app que abrir o arquivo (Arquivos, Chrome ou Drive).
+- Para gerar de novo pelo editor, use **Projeto → Exportar → Android**. O preset já está em `export_presets.cfg` (sem Gradle, arm64 + armv7, tela em paisagem e modo imersivo). O editor precisa dos templates do 4.7.1, do SDK Android e de uma keystore de depuração configurados em Editor → Configurações → Exportar → Android.
+- No celular:
+  - O **joystick** à esquerda move o explorador.
+  - O **botão à direita** mostra e executa a interação disponível.
+  - Os botões **Faunpedia** e **Menu** ficam no alto.
+  - Um toque avança as falas.
+  - Na batalha, o **1º toque** numa carta mostra o efeito e o **2º** usa a habilidade.
+  - O botão "voltar" do Android funciona como Esc.
+- No desktop, `-- --toque` liga os controles de toque para testar.
+
+## Controles
+| Ação | Tecla |
+|---|---|
+| Mover | Setas ou WASD |
+| Interagir / avançar fala | E |
+| Confirmar | Enter |
+| Voltar / menu de pausa | Esc |
+| Faunpedia | F (ou Tab) |
+| Histórico da batalha | H |
+| Menus e cartas | Mouse (passar o mouse foca; clique usa ou foca) |
+
+Na mesa dos iniciais e no mapa, **clicar só foca** a opção. A escolha exige **Enter** ou o botão **Escolher / Partir**, seguido de confirmação.
+
+## Fluxo jogável
+Nova aventura (Gah, Jux ou Luke) → laboratório (licença, mesa dos seis, Faunpedia, mapa) → trilha do bioma (entrada, pista opcional, Faun selvagem) → batalha com tutorial de bônus → vitória e convite (ou derrota e **Tentar de novo**) → carta revelada → aparição do Bot Peralum → tela final com licença, região e os dois Fauns.
+
+## Exploração livre (Cânion Ancestral)
+- O **Cânion Ancestral** é um mapa 2D visto de cima, com câmera que segue o explorador. Os outros cinco biomas continuam com a trilha curta.
+- **Andar no capim seco** pode gerar um encontro aleatório com um Faun do bioma (Monolisco, Taturocha, Soru ou Buterock). A chance por passo e os passos de "graça" depois de voltar de uma batalha ficam em `data/biomas.json` → `canion.mapa`.
+- Na batalha do mapa, **Fugir** (ação do explorador) devolve você ao mesmo ponto. Uma **derrota** leva de volta à entrada do cânion, com o parceiro recuperado.
+- Depois da primeira captura e da tela final, **Continuar explorando** volta ao mapa. Novas espécies entram na equipe; uma espécie repetida se despede e volta ao capim.
+- **Editar o mapa:** abra `data/mapas/canion.txt` num editor de texto. A legenda é `#` paredão, `.` chão, `,` trilha, `"` capim seco, `o` pedra, `*` cristal, `S` placa, `!` pista e `P` início. O jogo monta tudo a partir desse arquivo.
+- **Arte proposta:** os blocos e objetos foram gerados por `tools/gerar_tiles_canion.py`, na paleta da carta do bioma. Para trocar, substitua `assets/mapa/canion_atlas.png` (blocos de 64 px em 4 colunas: chão, trilha, chão do capim, topo do paredão e face do paredão) e os PNGs de capim, cristal, pedra e placa. No mapa, o explorador usa a pose única da ilustração; um sprite de 4 direções seria o próximo passo.
+
+## Kit de arte de Gah (versão 0.4)
+- `assets/exploradores/*_folha.png`: folhas 4×4 de 128 px (linhas frente, costas, esquerda, direita; coluna 1 parado, caminhada 2-3-4-3). São usadas no laboratório, nas trilhas e no mapa. Na captura, o explorador aparece com a arte grande.
+- `assets/mapa/canion_grade.png`: 5 linhas × 4 variações (areia, trilha, chão do capim, topo de arenito, face de blocos). O jogo escurece o topo dos platôs numa camada própria (`PLATO_TOM` em `scripts/scenes/explore.gd`) para separá-lo do chão; o arquivo original não é alterado.
+- Os muros ganham dois blocos de altura onde o platô é fundo. Árvores e arbustos decoram os platôs automaticamente. No .txt do mapa, `b` coloca um arbusto e `T` uma árvore.
+- Fundos de batalha: `assets/biomas/batalha_canion.jpg` e `batalha_vale.jpg`. Os outros biomas usam a paisagem da trilha até ganharem o seu.
+- Logo, verso oficial e mapa-múndi sem etiquetas: `assets/logo.png`, `assets/cartas/verso.png` e `assets/mapa_mundi.jpg`. As etiquetas do mapa são desenhadas pelo jogo (posições em `ETIQUETAS`, em `scripts/ui/map_select.gd`).
+
+## Visual (versão 0.3)
+- A interface segue os mockups de Gah: painéis azul-noite, abas de título inclinadas, botões dourados com a seta ▶, Faunpedia em grade, mapa-múndi clicável e a batalha com painéis inclinados, barra de Vida larga e comandos em faixa.
+- **Recortes dos mockups (provisórios):** `assets/logo.png` (logo), o mapa das regiões (substituído na 0.4) e os ícones de Vida/Ataque/Defesa em `assets/elementos/stat_*.png`, tirados das cartas.
+- **Desenhado por código (provisório):** `assets/cartas/verso.png` (verso da carta) e os blocos do Cânion.
+- Para trocar qualquer um, basta substituir o arquivo com o mesmo nome e tamanho parecido.
+- Fundo de batalha próprio: em `data/biomas.json`, adicione `"fundo_batalha": "res://assets/biomas/<arquivo>"` ao bioma. Sem ele, a batalha usa a paisagem da trilha.
+
+## Onde ajustar
+- `data/config.json`: ações por turno, carga por habilidade, **chance de Nimbaru no Vale** (`nimbaru_chance_vale`), `forcar_selvagem` (por exemplo `"monolisco"`, para testar um encontro), velocidade do texto e a chave dos efeitos das cartas de explorador (desligados).
+- `data/fauns.json`: fichas, habilidades, especiais e a "leitura" de cada efeito. Os passos de efeito estão documentados no topo de `scripts/battle/battle_engine.gd`.
+- `data/biomas.json`: bônus por papel (Aliado, Selvagem, Bot e Boss), pista, reações, lista de selvagens e o **polígono caminhável** de cada trilha (em pixels 1280×720).
+- `data/exploradores.json`: perfis da prancha (somente referência nesta versão).
+
+## Estrutura
+- `scenes/`: menu, escolha do explorador, laboratório, trilha, batalha e final.
+- `scripts/battle/`: regras (`battle_engine.gd`) e o estado de cada Faun (`fighter.gd`), sem dependência de interface.
+- `scripts/ui/`: falas, confirmação, licença, mesa dos iniciais, mapa e Faunpedia.
+- `scripts/world/`: personagem andante e base das cenas exploráveis (área caminhável, colisões e o parceiro que segue o explorador).
+- `assets/`: artes preparadas a partir do pacote. Os recortes têm fundo transparente; `tools/prep_assets.py` refaz tudo a partir do ZIP original.
+- `tests/`: simulação de balanceamento e robô de teste (veja abaixo).
+
+## Testes incluídos
+- `godot --headless --script res://tests/sim_batalhas.gd`: simula 400 batalhas para cada combinação de inicial, bioma e selvagem local, e sinaliza combinações travadas ou com menos de 55% de vitórias.
+- `godot --headless --script res://tests/test_especiais.gd`: confere o efeito de cada especial, a carga insuficiente e o fim imediato da batalha.
+- `godot --path . -- --autoteste explorador=jux inicial=cotilim bioma=canion selvagem=monolisco cenario=vitoria shots=C:/temp/fotos`: joga a demo inteira pelo teclado e salva capturas de tela. Os cenários são `vitoria`, `derrota` e `carga`.
+- `-- --debug-area`: mostra em verde a área caminhável e em vermelho as colisões.
+
+## Decisões provisórias (para Gah revisar)
+1. **Habilidades dos iniciais** (as fichas oficiais não vieram). Cada inicial tem um ataque básico, uma opção de dano confiável e uma de preparo ou defesa, além do especial da carta:
+   - Piglek: Chifrada Faiscante · **Faísca Perfurante** (ignora a Defesa) · Carregar Estática (+1 carga, +2 Atq no próximo ataque)
+   - Forjagro: Soco Vapor · **Jato de Pressão** (2 de dano direto) · Postura de Guarda (+3 Def)
+   - Ponchetos: Rajada · **Redemoinho** (−2 Def no alvo até −6, mais 1 de dano direto) · Vento de Cauda (+3 Atq)
+   - Cotilim: Folha Navalha · **Raiz Perfurante** (2 de dano direto: é a saída contra a Defesa alta do Cânion) · Enraizar (+2 Def, +1 carga)
+   - Bullmor: Investida · **Chifre Quebra-Pedra** (−3 Def até −6, mais 1 de dano direto) · Firmar Cascos (+3 Def)
+   - Hanabum: Estouro · **Faísca de Pólvora** (2 de dano direto) · Cortina de Fumaça (+3 Def, +1 carga)
+2. **Leituras mais fortes dos especiais**, registradas em `fauns.json`:
+   - Investida Voltaica e Cabeçada Pontiaguda (Bullmor) somam +1 ao dano mesmo quando a rolagem daria 0.
+   - Absorver para Crescer aumenta Vida máxima e atual (até 4 vezes).
+   - Guarda Punch causa 1 de dano direto por marcador e exige ao menos 1 marcador.
+   - Nuvem de Pólvora e Em Segurança evitam a próxima ação ofensiva.
+   - Flauta Suave, Bolinha de Pedra e o especial de Soru reduzem em 1 todo dano recebido até o fim da batalha, sem acumular.
+   - Dureza da Concha e Recarregar ficam ativos depois de usados.
+   - Pedra sobre Pedra mantém o maior bônus de Defesa já rolado.
+   - Ritmo Jump dá imunidade até o próximo turno do Bamburu.
+   - Rasante Flamejante (perda de Vida) ignora Defesa e redução de dano, mas não a esquiva.
+3. **Nimbaru**: ficha provisória com Vida 5, Ataque 5, Defesa 3, Carga 2 e o especial "Asas de Tempestade" (esquiva). A carta é montada na engine.
+4. **Regras da demo**: duas ações por turno; 1D6 + Ataque contra 1D6 + Defesa; carga começa em 0, sobe +1 por habilidade e zera no especial; o convite após a vitória sempre dá certo.
+5. **Bot Peralum**: na Lagoa Cristalina, ele aparece sobre a água depois da captura. Nas outras rotas, a Faunpedia recebe um registro remoto da Lagoa. Nos dois casos, fica um registro em "Registros".
+6. **Efeitos das cartas de explorador**: guardados como dados e **desligados** na batalha.
+
+## Artes
+- **Originais usadas**: personagens, Faunpedia, Bot Peralum, os 6 iniciais (arte avulsa e carta), os selvagens com arte avulsa (Viridonte, Soru, Nimbaru, Pluvim, Pearlum, Brasatã e Carvoque, com estágios jovem e adulto), as cartas individuais de Sinfonix, Taturocha, Soru, Monolisco e Viridonte, a prancha das 14 espécies, as cartas de bioma, os ícones dos elementos e o laboratório.
+- **Propostas a avaliar**:
+  - Os sprites são poses únicas das ilustrações, com balanço, pulo e respiração feitos na engine.
+  - Monolisco, Taturocha e Sinfonix foram recortados da carta individual.
+  - Buterock, Trovandu, Quivolt, Bamburu e Ecolito foram recortados e **ampliados da prancha**, por isso estão em baixa resolução.
+  - As trilhas usam a paisagem central de cada carta de bioma, ampliada para 1280×720.
+- Para trocar uma arte, substitua o PNG com o mesmo nome em `assets/` (por exemplo `assets/fauns/trovandu.png`).
+
+## Limitações conhecidas
+- Não há som, porque o pacote não trouxe áudio.
+- Não há sprites animados nem câmera própria do projeto. A cena é fixa em 1280×720 e escala para a janela.
+- A carta impressa de Ponchetos ainda diz "Ponchitos" na arte; a interface sempre mostra Ponchetos.
+- O catálogo lista Forjagro como Fogo, mas a demo segue o briefing e a carta: **Água**.

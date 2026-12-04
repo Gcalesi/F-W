@@ -1,0 +1,967 @@
+{
+  "_nota": "Fichas da demo. 'porte' = tamanho relativo da espécie (1.0 = bebê médio); o estágio multiplica conforme config.escala_estagio. Valores de atributos, carga e especiais vêm do briefing (cartas bebê). As 'habilidades' dos iniciais e a ficha de Nimbaru são PROVISÓRIAS (marcadas com provisorio=true) até Gah enviar as fichas oficiais. Passos de efeito: ver scripts/battle/battle_engine.gd. 'olha' = para onde a ilustração está virada (esquerda/direita/frente); o jogo espelha para encarar o oponente. 'vfx' = tipo de golpe (investida, projetil, feixe, area, aura, cura, escudo, quebra); sem ele, o jogo deduz pelo efeito.",
+  "piglek": {
+    "nome": "Piglek",
+    "elemento": "raio",
+    "estagio": "Bebê",
+    "porte": 0.9,
+    "olha": "esquerda",
+    "vida": 7,
+    "ataque": 5,
+    "defesa": 4,
+    "carga": 5,
+    "inicial": true,
+    "arte": "res://assets/fauns/piglek.png",
+    "carta": "res://assets/cartas/piglek.jpg",
+    "descricao": "Javalizinho elétrico. O tufo da nuca solta faíscas quando ele se anima.",
+    "especial": {
+      "nome": "Investida Voltaica",
+      "texto": "Avança com as presas eletrificadas e causa +1 de dano no ataque.",
+      "leitura": "Leitura mais forte: rola o ataque normal e soma +1 ao dano final, mesmo quando a diferença seria 0.",
+      "passos": [
+        {
+          "t": "ataque",
+          "dano_extra": 1
+        }
+      ],
+      "vfx": {
+        "tipo": "investida",
+        "forte": true
+      }
+    },
+    "provisorio": true,
+    "habilidades": [
+      {
+        "nome": "Chifrada Faiscante",
+        "texto": "Ataque: 1D6 + Ataque contra 1D6 + Defesa.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "investida"
+        }
+      },
+      {
+        "nome": "Faísca Perfurante",
+        "texto": "Ataque que ignora toda a Defesa do alvo (1D6 + Ataque contra 1D6).",
+        "passos": [
+          {
+            "t": "ataque",
+            "ignora_def": 99
+          }
+        ],
+        "vfx": {
+          "tipo": "feixe"
+        }
+      },
+      {
+        "nome": "Carregar Estática",
+        "texto": "Preparo: ganha +1 de carga extra e +2 de Ataque no próximo ataque.",
+        "passos": [
+          {
+            "t": "carga_extra",
+            "valor": 1
+          },
+          {
+            "t": "buff_atq",
+            "valor": 2
+          }
+        ],
+        "vfx": {
+          "tipo": "aura"
+        }
+      }
+    ]
+  },
+  "forjagro": {
+    "nome": "Forjagro",
+    "elemento": "agua",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 10,
+    "ataque": 4,
+    "defesa": 7,
+    "carga": 3,
+    "inicial": true,
+    "arte": "res://assets/fauns/forjagro.png",
+    "carta": "res://assets/cartas/forjagro.jpg",
+    "descricao": "Pequeno lutador de braços incandescentes. Para esta demo, pertence ao elemento Água.",
+    "especial": {
+      "nome": "Guarda Punch",
+      "texto": "Recebe um marcador quando sofre dano e devolve dano conforme a quantidade de marcadores.",
+      "leitura": "Cada ocorrência de dano sofrido gera 1 marcador. Ao ativar, causa 1 de dano direto por marcador (ignora Defesa) e limpa os marcadores. Exige ao menos 1 marcador.",
+      "passos": [
+        {
+          "t": "guarda_punch"
+        }
+      ],
+      "vfx": {
+        "tipo": "investida",
+        "forte": true
+      }
+    },
+    "provisorio": true,
+    "habilidades": [
+      {
+        "nome": "Soco Vapor",
+        "texto": "Ataque: 1D6 + Ataque contra 1D6 + Defesa.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "investida"
+        }
+      },
+      {
+        "nome": "Jato de Pressão",
+        "texto": "Causa 2 de dano direto, ignorando a Defesa.",
+        "passos": [
+          {
+            "t": "direto",
+            "dano": 2
+          }
+        ],
+        "vfx": {
+          "tipo": "feixe"
+        }
+      },
+      {
+        "nome": "Postura de Guarda",
+        "texto": "Defesa: +3 de Defesa até o início do seu próximo turno.",
+        "passos": [
+          {
+            "t": "buff_def",
+            "valor": 3
+          }
+        ],
+        "vfx": {
+          "tipo": "escudo"
+        }
+      }
+    ]
+  },
+  "ponchetos": {
+    "nome": "Ponchetos",
+    "elemento": "ar",
+    "estagio": "Bebê",
+    "porte": 0.95,
+    "olha": "esquerda",
+    "vida": 8,
+    "ataque": 5,
+    "defesa": 5,
+    "carga": 3,
+    "inicial": true,
+    "arte": "res://assets/fauns/ponchetos.png",
+    "carta": "res://assets/cartas/ponchetos.jpg",
+    "descricao": "Coelhinho do vento de poncho vermelho. Nos arquivos antigos aparece como Ponchitos.",
+    "especial": {
+      "nome": "Concentrar e Respirar",
+      "texto": "Concentra todo o ar para obter mais energia. Recupera 1 de Vida.",
+      "leitura": "Recupera 1 de Vida (sem passar da Vida máxima).",
+      "passos": [
+        {
+          "t": "cura",
+          "valor": 1
+        }
+      ],
+      "vfx": {
+        "tipo": "cura"
+      }
+    },
+    "provisorio": true,
+    "habilidades": [
+      {
+        "nome": "Rajada",
+        "texto": "Ataque: 1D6 + Ataque contra 1D6 + Defesa.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        }
+      },
+      {
+        "nome": "Redemoinho",
+        "texto": "Tira 2 de Defesa do alvo até o fim da batalha (até −6) e causa 1 de dano direto.",
+        "passos": [
+          {
+            "t": "quebra_def",
+            "valor": 2,
+            "max": 6
+          },
+          {
+            "t": "direto",
+            "dano": 1
+          }
+        ],
+        "vfx": {
+          "tipo": "area"
+        }
+      },
+      {
+        "nome": "Vento de Cauda",
+        "texto": "Preparo: +3 de Ataque no próximo ataque.",
+        "passos": [
+          {
+            "t": "buff_atq",
+            "valor": 3
+          }
+        ],
+        "vfx": {
+          "tipo": "aura"
+        }
+      }
+    ]
+  },
+  "cotilim": {
+    "nome": "Cotilim",
+    "elemento": "folha",
+    "estagio": "Bebê",
+    "porte": 0.8,
+    "olha": "esquerda",
+    "vida": 12,
+    "ataque": 2,
+    "defesa": 8,
+    "carga": 2,
+    "inicial": true,
+    "arte": "res://assets/fauns/cotilim.png",
+    "carta": "res://assets/cartas/cotilim.jpg",
+    "descricao": "Brotinho resistente. Pouca força, muita paciência: cresce a cada luz que absorve.",
+    "especial": {
+      "nome": "Absorver para Crescer",
+      "texto": "Absorve luz solar e ganha vitalidade. Ganha 1 de Vida, efeito acumulativo até quatro vezes.",
+      "leitura": "Leitura mais forte: +1 de Vida máxima e +1 de Vida atual por uso, acumulando até +4 na batalha.",
+      "passos": [
+        {
+          "t": "cresce",
+          "valor": 1,
+          "max": 4
+        }
+      ],
+      "vfx": {
+        "tipo": "cura"
+      }
+    },
+    "provisorio": true,
+    "habilidades": [
+      {
+        "nome": "Folha Navalha",
+        "texto": "Ataque: 1D6 + Ataque contra 1D6 + Defesa.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        }
+      },
+      {
+        "nome": "Raiz Perfurante",
+        "texto": "Raízes atravessam a rocha: 2 de dano direto, ignorando a Defesa.",
+        "passos": [
+          {
+            "t": "direto",
+            "dano": 2
+          }
+        ],
+        "vfx": {
+          "tipo": "area"
+        }
+      },
+      {
+        "nome": "Enraizar",
+        "texto": "Defesa: +2 de Defesa até o próximo turno e +1 de carga extra.",
+        "passos": [
+          {
+            "t": "buff_def",
+            "valor": 2
+          },
+          {
+            "t": "carga_extra",
+            "valor": 1
+          }
+        ],
+        "vfx": {
+          "tipo": "aura"
+        }
+      }
+    ]
+  },
+  "bullmor": {
+    "nome": "Bullmor",
+    "elemento": "terra",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 11,
+    "ataque": 3,
+    "defesa": 8,
+    "carga": 3,
+    "inicial": true,
+    "arte": "res://assets/fauns/bullmor.png",
+    "carta": "res://assets/cartas/bullmor.jpg",
+    "descricao": "Tourinho teimoso de chifres curtos. Não recua de uma boa cabeçada.",
+    "especial": {
+      "nome": "Cabeçada Pontiaguda",
+      "texto": "Causa +1 de dano direto.",
+      "leitura": "Leitura mais forte: rola o ataque normal e soma +1 de dano direto, mesmo quando a diferença seria 0.",
+      "passos": [
+        {
+          "t": "ataque",
+          "dano_extra": 1
+        }
+      ],
+      "vfx": {
+        "tipo": "investida",
+        "forte": true
+      }
+    },
+    "provisorio": true,
+    "habilidades": [
+      {
+        "nome": "Investida",
+        "texto": "Ataque: 1D6 + Ataque contra 1D6 + Defesa.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "investida"
+        }
+      },
+      {
+        "nome": "Chifre Quebra-Pedra",
+        "texto": "Tira 3 de Defesa do alvo até o fim da batalha (até −6) e causa 1 de dano direto.",
+        "passos": [
+          {
+            "t": "quebra_def",
+            "valor": 3,
+            "max": 6
+          },
+          {
+            "t": "direto",
+            "dano": 1
+          }
+        ],
+        "vfx": {
+          "tipo": "investida",
+          "forte": true
+        }
+      },
+      {
+        "nome": "Firmar Cascos",
+        "texto": "Defesa: +3 de Defesa até o início do seu próximo turno.",
+        "passos": [
+          {
+            "t": "buff_def",
+            "valor": 3
+          }
+        ],
+        "vfx": {
+          "tipo": "aura"
+        }
+      }
+    ],
+    "estagios": [
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/bullmor_adulto.png",
+        "olha": "esquerda"
+      }
+    ]
+  },
+  "hanabum": {
+    "nome": "Hanabum",
+    "elemento": "fogo",
+    "estagio": "Bebê",
+    "porte": 0.9,
+    "olha": "frente",
+    "vida": 8,
+    "ataque": 6,
+    "defesa": 3,
+    "carga": 4,
+    "inicial": true,
+    "arte": "res://assets/fauns/hanabum.png",
+    "carta": "res://assets/cartas/hanabum.jpg",
+    "descricao": "Faun de fogo mágico com pavio na cabeça. Explosivo no ataque, frágil na defesa.",
+    "especial": {
+      "nome": "Nuvem de Pólvora",
+      "texto": "Cria uma nuvem de pólvora que evita completamente um ataque.",
+      "leitura": "Evita completamente a próxima ação ofensiva do oponente (rolagem, dano direto ou perda de Vida).",
+      "passos": [
+        {
+          "t": "escudo"
+        }
+      ],
+      "vfx": {
+        "tipo": "escudo"
+      }
+    },
+    "provisorio": true,
+    "habilidades": [
+      {
+        "nome": "Estouro",
+        "texto": "Ataque: 1D6 + Ataque contra 1D6 + Defesa.",
+        "passos": [
+          {
+            "t": "ataque"
+          }
+        ],
+        "vfx": {
+          "tipo": "area"
+        }
+      },
+      {
+        "nome": "Faísca de Pólvora",
+        "texto": "Causa 2 de dano direto, ignorando a Defesa.",
+        "passos": [
+          {
+            "t": "direto",
+            "dano": 2
+          }
+        ],
+        "vfx": {
+          "tipo": "projetil"
+        }
+      },
+      {
+        "nome": "Cortina de Fumaça",
+        "texto": "Defesa: +3 de Defesa até o próximo turno e +1 de carga extra.",
+        "passos": [
+          {
+            "t": "buff_def",
+            "valor": 3
+          },
+          {
+            "t": "carga_extra",
+            "valor": 1
+          }
+        ],
+        "vfx": {
+          "tipo": "escudo"
+        }
+      }
+    ],
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/hanabum_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/hanabum_adulto.png",
+        "olha": "frente"
+      }
+    ]
+  },
+  "monolisco": {
+    "nome": "Monolisco",
+    "elemento": "terra",
+    "estagio": "Bebê",
+    "porte": 0.8,
+    "olha": "esquerda",
+    "vida": 4,
+    "ataque": 4,
+    "defesa": 6,
+    "carga": 2,
+    "arte": "res://assets/fauns/monolisco.png",
+    "carta": "res://assets/cartas/monolisco.jpg",
+    "arte_provisoria": "Recorte da carta individual.",
+    "descricao": "Caracol de pedra. A concha fica mais dura a cada rodada.",
+    "especial": {
+      "nome": "Dureza da Concha",
+      "texto": "Ao final da sua vez, recebe +1 de Defesa. Acumula até +4.",
+      "leitura": "Ao ativar, liga o efeito: no fim de cada turno dele, +1 de Defesa (até +4) pelo resto da batalha.",
+      "passos": [
+        {
+          "t": "def_por_turno",
+          "valor": 1,
+          "max": 4
+        }
+      ]
+    }
+  },
+  "viridonte": {
+    "nome": "Viridonte",
+    "elemento": "folha",
+    "estagio": "Bebê",
+    "porte": 0.95,
+    "olha": "esquerda",
+    "vida": 6,
+    "ataque": 3,
+    "defesa": 6,
+    "carga": 3,
+    "arte": "res://assets/fauns/viridonte.png",
+    "carta": "res://assets/cartas/viridonte.jpg",
+    "descricao": "Filhote de lã vegetal com casco nas costas.",
+    "especial": {
+      "nome": "Algodão da Vitalidade",
+      "texto": "Role 1D6. Com 1–3, um aliado ganha 1 de Vida. Com 4–6, ganha 2 de Vida.",
+      "leitura": "O próprio Viridonte é um aliado válido, mesmo lutando sozinho.",
+      "passos": [
+        {
+          "t": "cura_dado",
+          "baixo": 1,
+          "alto": 2
+        }
+      ]
+    }
+  },
+  "sinfonix": {
+    "nome": "Sinfonix",
+    "elemento": "ar",
+    "estagio": "Bebê",
+    "porte": 0.9,
+    "olha": "esquerda",
+    "vida": 6,
+    "ataque": 5,
+    "defesa": 4,
+    "carga": 2,
+    "arte": "res://assets/fauns/sinfonix.png",
+    "carta": "res://assets/cartas/sinfonix.jpg",
+    "arte_provisoria": "Recorte da carta individual.",
+    "descricao": "Toca uma flauta de vento pelo focinho.",
+    "especial": {
+      "nome": "Flauta Suave",
+      "texto": "Ignora 1 de dano do oponente.",
+      "leitura": "Leitura mais forte: estado permanente na batalha; todo dano recebido é reduzido em 1 (não acumula).",
+      "passos": [
+        {
+          "t": "reducao",
+          "valor": 1
+        }
+      ]
+    }
+  },
+  "taturocha": {
+    "nome": "Taturocha",
+    "elemento": "terra",
+    "estagio": "Bebê",
+    "porte": 0.8,
+    "olha": "esquerda",
+    "vida": 4,
+    "ataque": 5,
+    "defesa": 5,
+    "carga": 2,
+    "arte": "res://assets/fauns/taturocha.png",
+    "carta": "res://assets/cartas/taturocha.jpg",
+    "arte_provisoria": "Recorte da carta individual.",
+    "descricao": "Tatuzinho de casco rochoso.",
+    "especial": {
+      "nome": "Bolinha de Pedra",
+      "texto": "Esconde-se entre as rochas e ignora 1 de dano.",
+      "leitura": "Leitura mais forte: estado permanente; todo dano recebido é reduzido em 1 (não acumula).",
+      "passos": [
+        {
+          "t": "reducao",
+          "valor": 1
+        }
+      ]
+    }
+  },
+  "soru": {
+    "nome": "Soru",
+    "elemento": "terra",
+    "estagio": "Bebê",
+    "porte": 0.85,
+    "olha": "esquerda",
+    "vida": 4,
+    "ataque": 3,
+    "defesa": 6,
+    "carga": 2,
+    "arte": "res://assets/fauns/soru.png",
+    "carta": "res://assets/cartas/soru.jpg",
+    "descricao": "Nadador de barro. A prancha chama o especial de 'Esconder-se na Lama'; o efeito é o mesmo.",
+    "especial": {
+      "nome": "Cabeçada Pontiaguda",
+      "texto": "Recebe 1 de dano a menos.",
+      "leitura": "Efeito defensivo próprio de Soru (diferente do especial de Bullmor). Estado permanente; não acumula.",
+      "passos": [
+        {
+          "t": "reducao",
+          "valor": 1
+        }
+      ]
+    }
+  },
+  "buterock": {
+    "nome": "Buterock",
+    "elemento": "terra",
+    "estagio": "Bebê",
+    "porte": 0.8,
+    "olha": "esquerda",
+    "vida": 3,
+    "ataque": 3,
+    "defesa": 6,
+    "carga": 2,
+    "arte": "res://assets/fauns/buterock.png",
+    "carta": "res://assets/cartas/buterock.jpg",
+    "arte_provisoria": "Recorte ampliado da prancha (baixa resolução).",
+    "descricao": "Lagarta de pedra.",
+    "especial": {
+      "nome": "Pedra sobre Pedra",
+      "texto": "Role 1D6 e recupere Defesa igual ao resultado.",
+      "leitura": "Leitura mais forte: ganha bônus de Defesa igual ao dado (mantém o maior bônus obtido; não soma usos).",
+      "passos": [
+        {
+          "t": "def_dado"
+        }
+      ]
+    }
+  },
+  "trovandu": {
+    "nome": "Trovandu",
+    "elemento": "raio",
+    "estagio": "Bebê",
+    "porte": 1.0,
+    "olha": "esquerda",
+    "vida": 6,
+    "ataque": 5,
+    "defesa": 3,
+    "carga": 2,
+    "arte": "res://assets/fauns/trovandu.png",
+    "carta": "res://assets/cartas/trovandu.jpg",
+    "arte_provisoria": "Recorte ampliado da prancha (baixa resolução).",
+    "descricao": "Tamanduá que aspira eletricidade pelo focinho.",
+    "especial": {
+      "nome": "Aspira-Volt",
+      "texto": "Concentra energia no focinho e recupera 1 de Vida.",
+      "leitura": "Recupera 1 de Vida.",
+      "passos": [
+        {
+          "t": "cura",
+          "valor": 1
+        }
+      ],
+      "vfx": {
+        "tipo": "cura"
+      }
+    }
+  },
+  "quivolt": {
+    "nome": "Quivolt",
+    "elemento": "raio",
+    "estagio": "Bebê",
+    "porte": 0.85,
+    "olha": "esquerda",
+    "vida": 5,
+    "ataque": 4,
+    "defesa": 3,
+    "carga": 2,
+    "arte": "res://assets/fauns/quivolt.png",
+    "carta": "res://assets/cartas/quivolt.jpg",
+    "arte_provisoria": "Recorte ampliado da prancha (baixa resolução).",
+    "descricao": "Ouriço elétrico.",
+    "especial": {
+      "nome": "Recarregar",
+      "texto": "No fim da sua vez, restaura a Defesa ao valor impresso na carta.",
+      "leitura": "Ao ativar, liga o efeito: no fim de cada turno dele, remove reduções de Defesa sofridas (volta ao valor da carta + bioma).",
+      "passos": [
+        {
+          "t": "restaura_def"
+        }
+      ]
+    }
+  },
+  "bamburu": {
+    "nome": "Bamburu",
+    "elemento": "folha",
+    "estagio": "Bebê",
+    "porte": 0.85,
+    "olha": "esquerda",
+    "vida": 5,
+    "ataque": 3,
+    "defesa": 4,
+    "carga": 2,
+    "arte": "res://assets/fauns/bamburu.png",
+    "carta": "res://assets/cartas/bamburu.jpg",
+    "arte_provisoria": "Recorte ampliado da prancha (baixa resolução).",
+    "descricao": "Brotinho de bambu que dança.",
+    "especial": {
+      "nome": "Ritmo Jump",
+      "texto": "Role 1D6. Com 5 ou 6, ignora todo o dano recebido.",
+      "leitura": "Com 5 ou 6, fica imune a dano até o início do seu próximo turno.",
+      "passos": [
+        {
+          "t": "imune_dado",
+          "min": 5
+        }
+      ]
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/bamburu_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/bamburu_adulto.png",
+        "olha": "esquerda"
+      }
+    ]
+  },
+  "brasata": {
+    "nome": "Brasatã",
+    "elemento": "fogo",
+    "estagio": "Bebê",
+    "porte": 0.9,
+    "olha": "esquerda",
+    "vida": 5,
+    "ataque": 4,
+    "defesa": 4,
+    "carga": 2,
+    "arte": "res://assets/fauns/brasata.png",
+    "carta": "res://assets/cartas/brasata.jpg",
+    "descricao": "Filhote alado de fogo.",
+    "especial": {
+      "nome": "Rasante Flamejante",
+      "texto": "O oponente perde 1 de Vida diretamente.",
+      "leitura": "Perda de Vida: ignora Defesa e redução de dano; só é barrada por esquiva total.",
+      "passos": [
+        {
+          "t": "perda_vida",
+          "valor": 1
+        }
+      ],
+      "vfx": {
+        "tipo": "investida",
+        "forte": true
+      }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "vida": 10,
+        "ataque": 14,
+        "defesa": 10,
+        "carga": 3,
+        "especial": "Cauda Flamejante",
+        "texto": "A chama da cauda queima o oponente. A sequência de perdas por turno é 1, 2 e 3.",
+        "arte": "res://assets/fauns/progressao/brasata_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "vida": 14,
+        "ataque": 18,
+        "defesa": 14,
+        "carga": 5,
+        "especial": "Roar Brave",
+        "texto": "Um rugido quente causa ao oponente dano igual ao Ataque de Brasatã.",
+        "arte": "res://assets/fauns/progressao/brasata_adulto.png",
+        "olha": "esquerda"
+      }
+    ]
+  },
+  "carvoque": {
+    "nome": "Carvoque",
+    "elemento": "fogo",
+    "estagio": "Bebê",
+    "porte": 0.8,
+    "olha": "esquerda",
+    "vida": 4,
+    "ataque": 4,
+    "defesa": 4,
+    "carga": 1,
+    "arte": "res://assets/fauns/carvoque.png",
+    "carta": "res://assets/cartas/carvoque.jpg",
+    "descricao": "Bebê das brasas que guarda o calor do ninho.",
+    "especial": {
+      "nome": "Aquecer o Ninho",
+      "texto": "Concede 1 de Vida ou 1 de Defesa a um aliado.",
+      "leitura": "O próprio Carvoque é aliado válido. Escolhe Vida se estiver ferido; senão, +1 de Defesa (acumula).",
+      "passos": [
+        {
+          "t": "ninho"
+        }
+      ]
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "vida": 12,
+        "ataque": 12,
+        "defesa": 8,
+        "carga": 3,
+        "especial": "Fogueira",
+        "texto": "Os aliados recebem +1/+1/+1 e os oponentes recebem −1/−1/−1.",
+        "arte": "res://assets/fauns/progressao/carvoque_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "vida": 18,
+        "ataque": 16,
+        "defesa": 14,
+        "carga": 4,
+        "especial": "Apagar Incêndio",
+        "texto": "Role 2D6. O maior valor causa dano ao oponente e o menor recupera Vida do próprio Carvoque.",
+        "arte": "res://assets/fauns/progressao/carvoque_adulto.png",
+        "olha": "esquerda"
+      }
+    ]
+  },
+  "pluvim": {
+    "nome": "Pluvim",
+    "elemento": "agua",
+    "estagio": "Bebê",
+    "porte": 0.75,
+    "olha": "frente",
+    "vida": 6,
+    "ataque": 2,
+    "defesa": 6,
+    "carga": 2,
+    "arte": "res://assets/fauns/pluvim.png",
+    "carta": "res://assets/cartas/pluvim.jpg",
+    "descricao": "A gota mágica. Endurece como gelo quando ameaçada.",
+    "especial": {
+      "nome": "Duro como Gelo",
+      "texto": "Recebe +1 de Defesa enquanto estiver nesse estado.",
+      "leitura": "Na demo, o +1 de Defesa dura até o fim do combate (não acumula).",
+      "passos": [
+        {
+          "t": "estado_def",
+          "valor": 1
+        }
+      ]
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "vida": 14,
+        "ataque": 8,
+        "defesa": 14,
+        "carga": 3,
+        "especial": "Derreter e Fluir",
+        "texto": "Em estado de água, absorve o impacto do dano e o converte em +2 de Defesa. No próximo turno, a conversão concede +3 de Defesa (14 → 16 → 19).",
+        "arte": "res://assets/fauns/progressao/pluvim_jovem.png",
+        "olha": "direita"
+      },
+      {
+        "estagio": "Adulto",
+        "vida": 16,
+        "ataque": 14,
+        "defesa": 18,
+        "carga": 5,
+        "especial": "Evaporação Gasosa",
+        "texto": "Durante 1 turno, nenhum golpe atinge Pluvim.",
+        "arte": "res://assets/fauns/progressao/pluvim_adulto.png",
+        "olha": "esquerda"
+      }
+    ]
+  },
+  "pearlum": {
+    "nome": "Pearlum",
+    "elemento": "agua",
+    "estagio": "Bebê",
+    "porte": 0.8,
+    "olha": "esquerda",
+    "vida": 4,
+    "ataque": 3,
+    "defesa": 6,
+    "carga": 2,
+    "arte": "res://assets/fauns/pearlum.png",
+    "carta": "res://assets/cartas/pearlum.jpg",
+    "descricao": "Concha com uma pérola sorridente. Os arquivos também a registram como Pearlun.",
+    "especial": {
+      "nome": "Em Segurança",
+      "texto": "Ignora um ataque do oponente.",
+      "leitura": "Evita completamente a próxima ação ofensiva do oponente.",
+      "passos": [
+        {
+          "t": "escudo"
+        }
+      ]
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "vida": 14,
+        "ataque": 9,
+        "defesa": 14,
+        "carga": 3,
+        "especial": "Emboscada Abre e Fecha",
+        "texto": "Causa +2 de dano adicional.",
+        "arte": "res://assets/fauns/progressao/pearlum_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "vida": 18,
+        "ataque": 12,
+        "defesa": 20,
+        "carga": 4,
+        "especial": "Mastigar e Devorar",
+        "texto": "Atinge o mesmo oponente duas vezes com seu Ataque.",
+        "arte": "res://assets/fauns/progressao/pearlum_adulto.png",
+        "olha": "esquerda"
+      }
+    ]
+  },
+  "ecolito": {
+    "nome": "Ecolito",
+    "elemento": "ar",
+    "estagio": "Bebê",
+    "porte": 0.75,
+    "olha": "frente",
+    "vida": 4,
+    "ataque": 5,
+    "defesa": 5,
+    "carga": 2,
+    "arte": "res://assets/fauns/ecolito.png",
+    "carta": "res://assets/cartas/ecolito.jpg",
+    "arte_provisoria": "Recorte ampliado da prancha (baixa resolução).",
+    "descricao": "Esfera de vento com olho de galáxia.",
+    "especial": {
+      "nome": "Aspirar",
+      "texto": "Retira 1 de Defesa do oponente.",
+      "leitura": "Redução de Defesa até o fim da batalha, acumulando a cada uso (até −4).",
+      "passos": [
+        {
+          "t": "quebra_def",
+          "valor": 1,
+          "max": 4
+        }
+      ],
+      "vfx": {
+        "tipo": "feixe"
+      }
+    }
+  },
+  "nimbaru": {
+    "nome": "Nimbaru",
+    "elemento": "raio",
+    "estagio": "Bebê",
+    "porte": 0.85,
+    "olha": "frente",
+    "vida": 5,
+    "ataque": 5,
+    "defesa": 3,
+    "carga": 2,
+    "provisorio": true,
+    "arte": "res://assets/fauns/nimbaru.png",
+    "carta": "",
+    "descricao": "Morceguinho das nuvens de tempestade. Ficha de combate PROVISÓRIA — aguardando a ficha oficial.",
+    "especial": {
+      "nome": "Asas de Tempestade",
+      "texto": "(Provisório) Mergulha na nuvem e evita completamente o próximo ataque.",
+      "leitura": "Proposta de Claude enquanto a ficha oficial não chega.",
+      "passos": [
+        {
+          "t": "escudo"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "_nota": "Mundo aberto procedural. Troque 'semente' para gerar outro mundo. Ângulos em graus a partir do leste (−90 = norte). 'raio_anel' = distância dos centros dos biomas até a cidade (fração do tamanho). Biomas são separados por cercas; só se atravessa pelos portões nas trilhas.",
+  "semente": 2026,
+  "tamanho": 256,
+  "raio_cidade": 22,
+  "raio_anel": 0.3,
+  "raio_ilha": 0.47,
+  "biomas": {"vale": 0, "lagoa": 55, "canion": 125, "floresta": 180, "penhascos": -125, "caldeira": -55},
+  "trilha_anel": true,
+  "perguntar_no_portao": true,
+  "chance_encontro_capim": 0.1,
+  "passos_de_graca": 3
+}
