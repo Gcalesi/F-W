@@ -59,6 +59,10 @@ func _ready() -> void:
 		add_child(vp)
 	if "--tour" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/tour.gd").new())
+	if "--teste-mapa" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/teste_mapa_editavel.gd").new())
+	if "--congelar-mapa" in OS.get_cmdline_user_args():
+		add_child(load("res://tools/congelar_mapa.gd").new())
 	if "--mundo-previa" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/mundo_previa.gd").new())
 	if "--autoteste" in OS.get_cmdline_user_args():
@@ -181,7 +185,13 @@ func cena_bioma() -> String:
 func mundo() -> WorldGen:
 	if mundo_gen == null:
 		mundo_gen = WorldGen.new()
-		mundo_gen.gerar(GameData.mundo)
+		const MAPA := "res://scenes/mapa/mundo.tscn"
+		if bool(GameData.cfg("mapa_editavel", true)) and ResourceLoader.exists(MAPA):
+			var raiz: Node = (load(MAPA) as PackedScene).instantiate()
+			mundo_gen.carregar_cena(raiz, GameData.mundo)
+			raiz.free()
+		else:
+			mundo_gen.gerar(GameData.mundo)
 	return mundo_gen
 
 

@@ -245,18 +245,25 @@ func _cercar() -> void:
 		for x in W:
 			var b := bi(x, y)
 			if x > 0 and _divisa(bi(x - 1, y), b):
-				var gate := _abre(x - 1, y, x, y)
-				borda_v[y * W + x] = 2 if gate else 1
-				if gate:
-					var lado := x if b > bi(x - 1, y) else x - 1
-					portoes.append({"tile": Vector2i(lado, y), "para": BIOMAS[maxi(b, bi(x - 1, y))]})
+				borda_v[y * W + x] = 2 if _abre(x - 1, y, x, y) else 1
 			if y > 0 and _divisa(bi(x, y - 1), b):
-				var gate2 := _abre(x, y - 1, x, y)
-				borda_h[y * W + x] = 2 if gate2 else 1
-				if gate2:
-					var lado2 := y if b > bi(x, y - 1) else y - 1
-					portoes.append({"tile": Vector2i(x, lado2), "para": BIOMAS[maxi(b, bi(x, y - 1))]})
-	# pilares: cantos onde um portão encontra a cerca
+				borda_h[y * W + x] = 2 if _abre(x, y - 1, x, y) else 1
+	_derivar_portoes()
+
+
+## Lista de portões (para onde levam) e pilares nos cantos onde um portão encontra a cerca.
+func _derivar_portoes() -> void:
+	portoes = []
+	pilares = []
+	for y in H:
+		for x in W:
+			var b := bi(x, y)
+			if x > 0 and borda_v[y * W + x] == 2:
+				var o := bi(x - 1, y)
+				portoes.append({"tile": Vector2i(x if b > o else x - 1, y), "para": BIOMAS[mini(maxi(b, o), BIOMAS.size() - 1)]})
+			if y > 0 and borda_h[y * W + x] == 2:
+				var o2 := bi(x, y - 1)
+				portoes.append({"tile": Vector2i(x, y if b > o2 else y - 1), "para": BIOMAS[mini(maxi(b, o2), BIOMAS.size() - 1)]})
 	for y in range(1, H):
 		for x in range(1, W):
 			var m := mascara_canto(x, y)
@@ -265,6 +272,114 @@ func _cercar() -> void:
 				# bioma do estandarte: o de índice maior em volta do canto
 				var bb := maxi(maxi(_bi_ok(x - 1, y - 1), _bi_ok(x, y - 1)), maxi(_bi_ok(x - 1, y), _bi_ok(x, y)))
 				pilares.append({"canto": Vector2i(x, y), "bioma": BIOMAS[bb]})
+
+
+# =====================================================================
+# Mapa editável (scenes/mapa/mundo.tscn): ler a cena em vez de gerar
+# =====================================================================
+const TERRENO_EDITOR := "#.,\"g~"
+const OBJETOS_EDITOR := "To*b"
+
+
+func carregar_cena(raiz: Node, p_cfg: Dictionary) -> void:
+	cfg = p_cfg
+	semente = int(cfg.get("semente", 2026))
+	W = int(raiz.get("largura"))
+	H = W
+	r_cid = float(raiz.get("raio_cidade"))
+	terreno.resize(W * H)
+	terreno.fill("~".unicode_at(0))
+	bioma.resize(W * H)
+	bioma.fill(MAR)
+	borda_v.resize(W * H)
+	borda_v.fill(0)
+	borda_h.resize(W * H)
+	borda_h.fill(0)
+	predios = []
+	objetos = []
+	npcs = []
+	placas = []
+	centros = {}
+	var camada := func(nome: String) -> TileMapLayer: return raiz.get_node_or_null(nome) as TileMapLayer
+	var tb: TileMapLayer = camada.call("Biomas")
+	for c in tb.get_used_cells():
+		if c.x >= 0 and c.y >= 0 and c.x < W and c.y < H:
+			bioma[c.y * W + c.x] = tb.get_cell_atlas_coords(c).x
+	var tt: TileMapLayer = camada.call("Terreno")
+	for c in tt.get_used_cells():
+		if c.x >= 0 and c.y >= 0 and c.x < W and c.y < H:
+			terreno[c.y * W + c.x] = TERRENO_EDITOR.unicode_at(clampi(tt.get_cell_atlas_coords(c).x, 0, TERRENO_EDITOR.length() - 1))
+	var to: TileMapLayer = camada.call("Objetos")
+	for c in to.get_used_cells():
+		if c.x >= 0 and c.y >= 0 and c.x < W and c.y < H:
+			terreno[c.y * W + c.x] = OBJETOS_EDITOR.unicode_at(clampi(to.get_cell_atlas_coords(c).x, 0, OBJETOS_EDITOR.length() - 1))
+	for par in [["CercasV", borda_v], ["CercasH", borda_h]]:
+		var tc: TileMapLayer = camada.call(par[0])
+		var arr: PackedByteArray = par[1]
+		for c in tc.get_used_cells():
+			if c.x >= 0 and c.y >= 0 and c.x < W and c.y < H:
+				arr[c.y * W + c.x] = 2 if tc.get_cell_atlas_coords(c).x == 1 else 1
+		if par[0] == "CercasV":
+			borda_v = arr
+		else:
+			borda_h = arr
+	# peças posicionadas à mão
+	for n in _filhos(raiz, "Predios"):
+		var t0: Vector2i = n.bloco()
+		var w: int = n.larg
+		var h: int = n.alt
+		var porta := Vector2i(t0.x + w / 2, t0.y + h)
+		predios.append({"tipo": n.tipo, "x0": t0.x, "y0": t0.y, "larg": w, "alt": h, "porta": porta})
+		if n.tipo == "laboratorio":
+			porta_lab = porta
+		_bloquear_ret(t0.x, t0.y, w, h)
+	for n in _filhos(raiz, "ObjetosCidade"):
+		var t1: Vector2i = n.bloco()
+		var o := {"tipo": n.tipo, "tile": t1, "bloqueia": n.bloqueia}
+		if n.no_chao:
+			o["chao"] = true
+		if n.tipo == "marcador":
+			marcador = t1
+		objetos.append(o)
+		if n.bloqueia:
+			por_(t1.x, t1.y, "H")
+	for n in _filhos(raiz, "NPCs"):
+		var t2: Vector2i = n.bloco()
+		npcs.append({"id": n.tipo, "tile": t2})
+		por_(t2.x, t2.y, "H")
+	for n in _filhos(raiz, "Placas"):
+		var t3: Vector2i = n.bloco()
+		placas.append({"tile": t3, "bioma": n.bioma})
+		por_(t3.x, t3.y, "H")
+	var pts := raiz.get_node_or_null("Pontos")
+	if pts:
+		var ini := pts.get_node_or_null("Inicio")
+		if ini:
+			inicio = _bloco_de((ini as Node2D).position)
+		var ce := pts.get_node_or_null("Centro")
+		if ce:
+			centro = _bloco_de((ce as Node2D).position)
+		var cs := pts.get_node_or_null("Centros")
+		if cs:
+			for m in cs.get_children():
+				centros[String(m.name)] = _bloco_de((m as Node2D).position)
+	pontos_fauns = []
+	for m in _filhos(raiz, "PontosFauns"):
+		pontos_fauns.append({"pos": (m as Node2D).position, "raio": float(m.get("raio")), "maximo": int(m.get("maximo"))})
+	_derivar_portoes()
+
+
+## Pontos de aparição de Fauns selvagens (vazio = em qualquer lugar).
+var pontos_fauns: Array = []   # {pos: Vector2 (pixels), raio, maximo}
+
+
+func _filhos(raiz: Node, nome: String) -> Array:
+	var n := raiz.get_node_or_null(nome)
+	return n.get_children() if n else []
+
+
+func _bloco_de(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / 64.0), floori(p.y / 64.0))
 
 
 func _bi_ok(x: int, y: int) -> int:

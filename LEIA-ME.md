@@ -112,3 +112,34 @@ Nova aventura (Gah, Jux ou Luke) → laboratório (licença, mesa dos seis, Faun
 - Não há sprites animados nem câmera própria do projeto. A cena é fixa em 1280×720 e escala para a janela.
 - A carta impressa de Ponchetos ainda diz "Ponchitos" na arte; a interface sempre mostra Ponchetos.
 - O catálogo lista Forjagro como Fogo, mas a demo segue o briefing e a carta: **Água**.
+
+## Editar o mapa no Godot
+
+O mapa do mundo agora é uma cena: **`scenes/mapa/mundo.tscn`**. Abra-a no Godot (duplo clique no
+painel FileSystem) e use a aba **2D**. O jogo lê essa cena toda vez que abre (`data/config.json` →
+`"mapa_editavel": true`; com `false` volta a gerar por código).
+
+**Pintar (camadas TileMapLayer).** Clique na camada na árvore da cena e escolha o bloco na paleta
+**TileMap**, embaixo. Lápis pinta, retângulo preenche, balde enche áreas, borracha apaga.
+- **Terreno**: paredão, chão, trilha, capim, gramado, água (nessa ordem na paleta).
+- **Biomas**: de qual bioma é cada bloco (cidade, floresta, vale, lagoa, penhascos, caldeira, cânion, mar).
+  Aparece por cima, meio transparente; desligue em `MapaMundo → Mostrar Biomas` para ver o chão.
+- **Objetos**: árvore, pedra, cristal, arbusto (a arte final muda conforme o bioma).
+- **CercasV / CercasH**: cercas (madeira) e portões (amarelo) nas bordas entre blocos,
+  vertical e horizontal. Apagar um trecho de cerca abre passagem.
+
+**Arrastar (nós).** Ligue o ímã de encaixe (Use Snap, grade de 64) para alinhar aos blocos.
+- **Predios**: casas, lojas, laboratório, arena, fonte. O retângulo vermelho é a área que bloqueia;
+  o ponto verde é a porta. Mude `Larg`/`Alt` no Inspector. Duplicar (Ctrl+D) cria outro;
+  troque o `Tipo` para usar outra arte (nome do arquivo em `assets/cidade/`, sem `.png`).
+- **ObjetosCidade**: bancos, postes, flores, árvores da cidade etc. (`Bloqueia` = não dá para atravessar).
+- **NPCs**: `Tipo` = loja, arena, trocas, jardineira ou exploradora.
+- **Placas**: placas na saída de cada bioma (`Bioma` = qual).
+- **Pontos**: `Inicio` (onde o jogo começa), `Centro` e `Centros/<bioma>` (usados no mapa e no objetivo).
+- **PontosFauns**: adicione nós filhos com o script `scripts/world/mapa/ponto_faun.gd`
+  (botão direito em PontosFauns → Add Child Node → Marker2D → arraste o script).
+  `Raio` = área onde aparecem, `Maximo` = quantos ao mesmo tempo. Com pelo menos um ponto,
+  os Fauns selvagens só aparecem perto dos pontos; sem nenhum, aparecem em qualquer lugar.
+
+Salve com **Ctrl+S** e rode o jogo (F5).
+Para recomeçar do mapa gerado: `godot --path . -- --congelar-mapa forcar` (apaga as edições).

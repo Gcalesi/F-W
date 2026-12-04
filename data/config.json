@@ -79,5 +79,6 @@
   },
   "dano_minimo": 0
  },
- "encontros_capim": false
+ "encontros_capim": false,
+ "mapa_editavel": true
 }

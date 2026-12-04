@@ -47,6 +47,10 @@ func _process(dt: float) -> void:
 func _aparecer() -> void:
 	var pj: Vector2 = w.jogador.position
 	var r := float(c("raio_aparecer", 900))
+	var pontos: Array = w.g.pontos_fauns
+	if not pontos.is_empty():
+		_aparecer_em_ponto(pontos, pj, r)
+		return
 	for _tentativa in 12:
 		var ang := _rng.randf() * TAU
 		var dist := _rng.randf_range(r * 0.55, r)
@@ -58,6 +62,37 @@ func _aparecer() -> void:
 		if not w.livre(p) or GameData.bioma(bid).is_empty():
 			continue
 		_criar(p, bid)
+		return
+
+
+## Mapa editável com "PontosFauns": só aparecem perto desses pontos (até o máximo de cada um).
+func _aparecer_em_ponto(pontos: Array, pj: Vector2, r: float) -> void:
+	var perto: Array = []
+	for i in pontos.size():
+		var pt: Dictionary = pontos[i]
+		if pt["pos"].distance_to(pj) > r + pt["raio"]:
+			continue
+		var n := 0
+		for s in lista:
+			if s.get("ponto", -1) == i:
+				n += 1
+		if n < int(pt["maximo"]):
+			perto.append(i)
+	if perto.is_empty():
+		return
+	var i: int = perto[_rng.randi_range(0, perto.size() - 1)]
+	var pt2: Dictionary = pontos[i]
+	for _tentativa in 12:
+		var ang := _rng.randf() * TAU
+		var p: Vector2 = pt2["pos"] + Vector2(cos(ang), sin(ang)) * _rng.randf_range(0.0, pt2["raio"])
+		if p.distance_to(pj) < 260.0:
+			continue
+		var t := Vector2i(floori(p.x / T), floori(p.y / T))
+		var bid: String = w._bid(t.x, t.y)
+		if bid == "" or bid == "cidade" or bid == "mar" or not Game.liberado(bid) or not w.livre(p) or GameData.bioma(bid).is_empty():
+			continue
+		_criar(p, bid)
+		lista[-1]["ponto"] = i
 		return
 
 
