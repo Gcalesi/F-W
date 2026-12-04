@@ -6,7 +6,7 @@ extends RefCounted
 const PADRAO := {
 	"nivel_inicial": 6,
 	"nivel_max": 80,
-	"ascensoes": {"Jovem": 20, "Adulto": 45, "Ancião": 80},
+	"ascensoes": {"Jovem": 20, "Adulto": 45, "Sábio": 80},
 	"faixa_inicial_max": 8,        # antes do 1º degrau: selvagens do nível 1 ao 8
 	"faixa_primeiro_degrau": 10,   # Faun inicial no nível 10 → selvagens do 1 ao 12
 	"faixa_passo": 5,              # depois, a cada 5 níveis do Faun inicial a faixa sobe 5
@@ -46,11 +46,11 @@ static func atributo(base: int, nivel: int) -> int:
 	return maxi(1, int(round(base * multiplicador(nivel))))
 
 
-## Forma pelo nível: Bebê → Jovem → Adulto → Ancião.
+## Forma pelo nível: Bebê → Jovem → Adulto → Sábio.
 static func forma(nivel: int) -> String:
 	var asc: Dictionary = cfg("ascensoes")
 	var atual := "Bebê"
-	for nome in ["Jovem", "Adulto", "Ancião"]:
+	for nome in ["Jovem", "Adulto", "Sábio"]:
 		if nivel >= int(asc[nome]):
 			atual = nome
 	return atual
