@@ -40,6 +40,7 @@ var itens := {}                 # petisco, fruta, presente, carta
 var missoes := {}               # amizade, captura_combate, selo, chefe -> bool
 var selo_ordem: Array = []      # pedestais ativados (puzzle)
 var lutas := 0                  # quantas lutas no mapa (a 1ª ensina)
+var formas_vistas := {}         # id -> [formas que o jogador já viu] (Faunpedia não revela ascensões futuras)
 
 var _modais := 0
 var _fechou_ms := 0
@@ -103,6 +104,7 @@ func nova_aventura() -> void:
 	missoes = {}
 	selo_ordem = []
 	lutas = 0
+	formas_vistas = {}
 
 
 func explorador() -> Dictionary:
@@ -118,6 +120,7 @@ func definir_inicial(id: String) -> void:
 	if not _na_equipe(id):
 		equipe.append({"id": id, "papel": "Parceiro inicial", "bioma": "", "nivel": int(Progressao.cfg("nivel_inicial")), "xp": 0.0, "vinculo": 0.0})
 	faunpedia[id] = {"status": "Parceiro inicial", "bioma": ""}
+	ver_forma(id, forma_de(id))
 	equipe_mudou.emit()
 
 
@@ -165,6 +168,8 @@ func resultado_batalha(venceu: bool, lutador: String, nivel_selvagem: int) -> Di
 			_ganhar_xp(e, xp if e == m else xp * float(Progressao.cfg("xp_equipe")))
 	r["nivel"] = nivel_de(lutador)
 	r["forma"] = forma_de(lutador)
+	for e in equipe:
+		ver_forma(e["id"], forma_de(e["id"]))
 	equipe_mudou.emit()
 	return r
 
@@ -212,9 +217,30 @@ func mundo() -> WorldGen:
 	return mundo_gen
 
 
-func avistar(id: String) -> void:
+func avistar(id: String, bioma: String = "") -> void:
 	if not faunpedia.has(id) or faunpedia[id]["status"] == "":
-		faunpedia[id] = {"status": "Avistado", "bioma": bioma_id}
+		faunpedia[id] = {"status": "Avistado", "bioma": bioma if bioma != "" else bioma_id}
+	ver_forma(id, "Bebê")
+
+
+## Marca uma forma como vista (encontro, captura, ascensão).
+func ver_forma(id: String, forma: String) -> void:
+	if id == "" or forma == "":
+		return
+	if not formas_vistas.has(id):
+		formas_vistas[id] = []
+	if not (formas_vistas[id] as Array).has(forma):
+		formas_vistas[id].append(forma)
+
+
+## Formas que o jogador já viu deste Faun (inclui a forma atual de quem está na equipe).
+func formas_vistas_de(id: String) -> Array:
+	var r: Array = (formas_vistas.get(id, []) as Array).duplicate()
+	if _na_equipe(id):
+		var f := forma_de(id)
+		if not r.has(f):
+			r.append(f)
+	return r
 
 
 ## Registra a captura uma única vez. Retorna false se já estava na equipe.
@@ -227,6 +253,7 @@ func capturar(id: String, rota: String = "combate") -> bool:
 	var vinc := float(dcfg.get("vinculo_rota_amizade", 100)) if rota == "vinculo" else float(dcfg.get("vinculo_rota_combate", 20))
 	equipe.append({"id": id, "papel": "Equipe" if missao_concluida else "Primeira captura", "bioma": bioma_id, "nivel": selvagem_nivel, "xp": 0.0, "vinculo": vinc, "rota": rota})
 	faunpedia[id] = {"status": "Capturado", "bioma": bioma_id}
+	ver_forma(id, Progressao.forma(selvagem_nivel))
 	missao_concluida = true
 	equipe_mudou.emit()
 	return true
@@ -322,9 +349,15 @@ func camada_ui() -> Control:
 	return c
 
 
-func abrir_faunpedia(foco: String = "", so_ficha: bool = false) -> Node:
+func abrir_faunpedia(foco: String = "", so_ficha: bool = false, aba: String = "faunpedia") -> Node:
 	var fp = load("res://scripts/ui/faunpedia.gd").new()
 	fp.foco = foco
 	fp.so_ficha = so_ficha
+	fp.aba = aba
 	camada_ui().add_child(fp)
 	return fp
+
+
+## Mochila do explorador: abas Pasta (cartas), Itens e Faunpedia.
+func abrir_mochila(aba: String = "pasta") -> Node:
+	return abrir_faunpedia(inicial_id, false, aba)

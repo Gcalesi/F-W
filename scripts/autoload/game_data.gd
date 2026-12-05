@@ -121,6 +121,7 @@ func _registrar_controles() -> void:
 	_acao("confirmar", [KEY_ENTER, KEY_KP_ENTER])
 	_acao("voltar", [KEY_ESCAPE, KEY_BACK])
 	_acao("faunpedia", [KEY_F, KEY_TAB])
+	_acao("mochila", [KEY_I, KEY_B])
 	_acao("historico", [KEY_H])
 	# batalha no mapa
 	_acao("atacar", [KEY_J])

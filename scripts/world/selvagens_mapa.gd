@@ -271,6 +271,8 @@ func _atualizar_rotulos() -> void:
 		if not is_instance_valid(a):
 			continue
 		var mostrar: bool = not em_luta and a.position.distance_to(pj) < 330.0 and not Game.bloqueado()
+		if mostrar and not Game.faunpedia.has(s["id"]):
+			Game.avistar(s["id"], s["bioma"])  # chegou perto: entra na Faunpedia como avistado
 		var r: Control = _rotulos.get(a)
 		if mostrar and r == null:
 			r = _novo_rotulo()

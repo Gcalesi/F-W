@@ -98,6 +98,11 @@ func _preparar_mundo(fundo: Texture2D) -> void:
 	bl.position = Vector2(1132, 12)
 	bl.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: Game.abrir_faunpedia(Game.inicial_id))
 	hud_raiz.add_child(bl)
+	var bmo := UIKit.botao_icone("mochila")
+	bmo.name = "BotaoMochila"
+	bmo.position = Vector2(1060, 12)
+	bmo.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: Game.abrir_mochila("pasta"))
+	hud_raiz.add_child(bmo)
 	var bm := UIKit.botao_icone("menu")
 	bm.name = "BotaoMenu"
 	bm.position = Vector2(1204, 12)
@@ -288,6 +293,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("faunpedia"):
 		get_viewport().set_input_as_handled()
 		Game.abrir_faunpedia(Game.inicial_id)
+	elif e.is_action_pressed("mochila"):
+		get_viewport().set_input_as_handled()
+		Game.abrir_mochila("pasta")
 	elif e.is_action_pressed("voltar"):
 		get_viewport().set_input_as_handled()
 		_menu_pausa()

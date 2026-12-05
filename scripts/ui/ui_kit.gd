@@ -248,6 +248,12 @@ static func desenhar_icone(c: CanvasItem, tipo: String, centro: Vector2, esc: fl
 			c.draw_colored_polygon(PackedVector2Array([centro + Vector2(2, -10) * e, centro + Vector2(18, -14) * e, centro + Vector2(18, 12) * e, centro + Vector2(2, 16) * e]), cor)
 			for k in 3:
 				c.draw_line(centro + Vector2(-15, -7 + k * 6) * e, centro + Vector2(-5, -5 + k * 6) * e, Color("1b3354"), 2)
+		"mochila":
+			var e := esc
+			c.draw_arc(centro + Vector2(0, -12) * e, 7 * e, PI, TAU, 12, cor, 3.0)
+			c.draw_rect(Rect2(centro + Vector2(-15, -12) * e, Vector2(30, 28) * e), cor)
+			c.draw_rect(Rect2(centro + Vector2(-10, 0) * e, Vector2(20, 11) * e), Color("1b3354"))
+			c.draw_rect(Rect2(centro + Vector2(-3, -2) * e, Vector2(6, 5) * e), cor)
 		"lupa":
 			c.draw_arc(centro + Vector2(-3, -3) * esc, 9 * esc, 0, TAU, 24, cor, 3.5)
 			c.draw_line(centro + Vector2(4, 4) * esc, centro + Vector2(12, 12) * esc, cor, 5)

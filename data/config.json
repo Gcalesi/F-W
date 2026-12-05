@@ -87,6 +87,25 @@
    "nome": "Jóia Suprema",
    "arte": "res://assets/itens/joia_suprema.png",
    "_regras": "Liberada após desbloquear todos os biomas; vale para um único Faun na jornada inteira; ascensão Suprema temporária a partir do Adulto ou Sábio, depende do vínculo (valor a definir)."
+  },
+  "petisco": {
+   "nome": "Petisco",
+   "arte": "res://assets/itens/petisco.png",
+   "_arte": "Saquinho de petiscos dos Faunos (pasta Itens do Drive)"
+  },
+  "fruta": {
+   "nome": "Fruta",
+   "arte": "",
+   "_arte": "sem arte ainda: ícone desenhado"
+  },
+  "presente": {
+   "nome": "Presente",
+   "arte": "",
+   "_arte": "sem arte ainda: ícone desenhado"
+  },
+  "carta": {
+   "nome": "Carta em branco",
+   "arte": "res://assets/cartas/verso.png"
   }
  },
  "demo": {
