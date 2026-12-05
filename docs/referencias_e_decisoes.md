@@ -18,7 +18,7 @@
 
 - **"Ancião" × "Sábio"**: o documento diz Ancião; o Gah corrigiu para **Sábio**. Adotado: Sábio.
 - **Iluminação feita pela engine × cores preservadas**: o efeito de volume escurecia as artes e foi recusado pelo Gah. Adotado: luz da engine no cenário e nos modelos 3D; nas ilustrações dos Fauns, só a sombra no chão, para não alterar as cores.
-- **Tyrex**: a arte original tem um quadriculado de "transparência falsa" dentro da cauda. Mantido como está; precisa de uma versão com fundo liso.
+- **Tyrex**: arte nova (05/12/2026) com fundo liso, já sem o quadriculado. Olha para a direita (`olha` no config do chefe).
 
 ## 3. Decisões delegadas ("você decide")
 
@@ -29,7 +29,7 @@
 - **Combate**: recarga 0,45 s no ataque e 3 s nas habilidades; esquiva com 0,32 s de invulnerabilidade; aviso dos golpes inimigos de 0,75 s, com marca vermelha no chão. Na 1ª luta, o primeiro golpe do inimigo deixa o tempo mais lento até você esquivar.
 - **Zona de batalha**: círculo de raio 480 em volta do encontro. Os outros Fauns ficam fora dele e seguem a vida, base para o multiplayer.
 - **Puzzle do selo**: 3 pedestais (☾ ☀ ★) e uma placa com o enigma da ordem. Só responde depois das duas missões de captura e só à energia de um Faun **nativo do bioma** (mesmo elemento) que esteja na equipe. A ordem errada reinicia o selo.
-- **Chefes por bioma**: Floresta → Viridonte Supremo · Vale → Tyrex · Lagoa → Pearlum Temporal · Penhascos → Sinfonix Supremo · Caldeira → Alebrasa · Cânion → Soru Supremo.
+- **Chefes por bioma**: Floresta → Bocarraiz · Vale → Tyrex · Lagoa → Abissírio Temporal · Penhascos → Nubrak Sábio · Caldeira → Alebrasa · Cânion → Bräunt.
   - O nível é o do Faun mais forte da equipe +2, a vida é ×3 e ganham o bônus de chefe do bioma.
   - Os Fauns entram um por vez; se um cair, você escolhe o próximo.
 - Todos os valores ficam em `data/config.json` → `demo` e `batalha_campo`.
@@ -41,3 +41,4 @@
 - **Chefes (pasta BOSS, um por elemento):** Floresta = Bocarraiz; Lagoa = Abissírio Temporal; Penhascos = Nubrak Sábio; Cânion = Bräunt (Vale = Tyrex e Caldeira = Alebrasa já estavam). Os atributos continuam os do Faun-base anterior (viridonte, pearlum, sinfonix, soru) até chegarem fichas próprias.
 - **Batalha:** árvores e objetos dentro/na frente da arena ficam vazados durante a luta.
 - **Ainda sem uso (aguardando regras/dados):** `Animação_Olhos_Gah.png` (piscar), `Cartas_Bots_e_Boss_Preview.png` (Bots e Dr. Van Kriegs), itens da pasta Itens do Drive (saquinho de petiscos, argola, maletas, bússola, binóculos etc.), e Fauns novos sem ficha (Abissírio, Atolnar, Voltíbio, Flarin, Meteorix, Nubrak, Sifonix, Zefrino...).
+- **Buterock**: só Bebê, Jovem e Adulto. Não há outras formas planejadas (decisão do Gah, 05/12/2026); Sábio/Supremo não são pendência.

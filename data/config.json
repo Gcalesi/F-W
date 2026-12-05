@@ -149,7 +149,8 @@
    "vale": {
     "base": "trovandu",
     "nome": "Tyrex",
-    "arte": "res://assets/chefes/tyrex.png"
+    "arte": "res://assets/chefes/tyrex.png",
+    "olha": "direita"
    },
    "lagoa": {
     "base": "pearlum",

@@ -68,7 +68,7 @@ func setup(p_w) -> void:
 		chefe_ator = Actor.new()
 		var alt: float = GameData.altura_faun(dados_chefe["base"], w.altura_parceiro, "Adulto") * 1.6
 		chefe_ator.largura_max = alt * 1.6
-		chefe_ator.espelhar_base = true
+		chefe_ator.espelhar_base = String(dados_chefe.get("olha", "esquerda")) != "direita"
 		chefe_ator.setup(load(dados_chefe["arte"]), alt)
 		chefe_ator.position = pos_chefe
 		chefe_ator.name = "Chefe"
