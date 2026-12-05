@@ -2,6 +2,7 @@ extends Node
 ## Estado da aventura: explorador, parceiro, equipe, Faunpedia e progresso da missão.
 
 signal equipe_mudou
+signal toque_detectado  # primeiro toque na tela (ex.: iPad, que o navegador anuncia como Mac)
 
 const CENAS := {
 	"menu": "res://scenes/main_menu.tscn",
@@ -247,8 +248,20 @@ func registrar(reg: Dictionary) -> void:
 
 # ---------- modais / bloqueio de controle ----------
 ## Controles de toque: automático em celular/tablet; "-- --toque" força no desktop.
+var _toque_visto := false
+
+
 func toque() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") or "--toque" in OS.get_cmdline_user_args()
+	return _toque_visto or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") \
+		or (OS.has_feature("web") and DisplayServer.is_touchscreen_available()) or "--toque" in OS.get_cmdline_user_args()
+
+
+func _input(e: InputEvent) -> void:
+	if not _toque_visto and (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		var antes := toque()
+		_toque_visto = true
+		if not antes:
+			toque_detectado.emit()
 
 
 func abrir_modal() -> void:

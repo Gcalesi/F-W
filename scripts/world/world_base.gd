@@ -104,11 +104,21 @@ func _preparar_mundo(fundo: Texture2D) -> void:
 	bm.pressed.connect(func(): if not Game.bloqueado() and not _em_cena: _menu_pausa())
 	hud_raiz.add_child(bm)
 	if Game.toque():
-		toque = TouchControls.new()
-		toque.name = "Toque"
-		add_child(toque)
+		_criar_toque()
 	else:
-		pass
+		Game.toque_detectado.connect(_criar_toque)
+
+
+## Controles de toque (joystick + interagir). Também nascem no 1º toque, se o aparelho não se
+## anunciou como celular (iPad no Safari, por exemplo).
+func _criar_toque() -> void:
+	if toque != null:
+		return
+	toque = TouchControls.new()
+	toque.name = "Toque"
+	add_child(toque)
+	if batalha != null and batalha.ativa:
+		toque.em_batalha = true
 
 
 func titulo_area(nome: String, elemento: String = "") -> void:
