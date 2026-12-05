@@ -139,6 +139,8 @@ func criar_jogador(pos: Vector2) -> void:
 		jogador = Actor.new().setup(GameData.tex(ex["arte"]), altura_jogador)
 	jogador.position = pos
 	jogador.name = "Jogador"
+	if ResourceLoader.exists("res://assets/modelos3d/%s.glb" % Game.explorador_id):
+		jogador.set_meta("modelo3d", Game.explorador_id)
 	mundo.add_child(jogador)
 	jogador.definir_prof(escala_em(pos.y))
 

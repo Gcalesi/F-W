@@ -160,6 +160,7 @@ func _process(dt: float) -> void:
 	if w.jogador == null:
 		return
 	var pj: Vector2 = w.jogador.position
+	_atualizar_vazado()
 	cam2d.position = pj.round()
 	chao.position = Vector3(cam2d.position.x / T, 0.0, cam2d.position.y / T)
 	_posicionar_camera(clampf(dt * 6.0, 0.0, 1.0))
@@ -248,6 +249,21 @@ func _novo_st() -> SurfaceTool:
 
 
 # ---------------- objetos de pé (MultiMesh por textura) ----------------
+var _foco_vazado := Vector4.ZERO
+
+
+## Na batalha, árvores e objetos que tampam a arena ficam vazados para a luta ficar visível.
+func _atualizar_vazado() -> void:
+	var f := Vector4.ZERO
+	var bt = w.get("batalha")
+	if bt != null and is_instance_valid(bt) and bt.ativa:
+		f = Vector4(bt.centro.x / T, bt.centro.y / T, bt.raio_zona() / T + 1.0, 1.0)
+	if f == _foco_vazado:
+		return
+	_foco_vazado = f
+	for m in _mats_bb.values():
+		(m as ShaderMaterial).set_shader_parameter("foco", f)
+
 func _mat_bb(tex: Texture2D, vento: bool) -> ShaderMaterial:
 	var chave := [tex, vento]
 	if not _mats_bb.has(chave):
@@ -255,6 +271,7 @@ func _mat_bb(tex: Texture2D, vento: bool) -> ShaderMaterial:
 		m.shader = load("res://shaders/billboard.gdshader")
 		m.set_shader_parameter("tex", tex)
 		m.set_shader_parameter("vento", 0.11 if vento else 0.0)
+		m.set_shader_parameter("foco", _foco_vazado)
 		_mats_bb[chave] = m
 	return _mats_bb[chave]
 
@@ -345,8 +362,8 @@ func _sincronizar_atores() -> void:
 			_novo_ator(a)
 	for a in _atores.keys():
 		if not is_instance_valid(a) or not a.is_inside_tree():
-			for n in _atores[a]:
-				n.queue_free()
+			for i in mini(2, _atores[a].size()):
+				(_atores[a][i] as Node).queue_free()
 			_atores.erase(a)
 			continue
 		if _atores[a].size() > 2:
@@ -372,8 +389,13 @@ func _sincronizar_atores() -> void:
 		sb.visible = a.visible
 
 
-## Fauns que já têm modelo 3D (assets/modelos3d/<id>.glb) aparecem em 3D, animados.
-const ALTURA_MODELO := 1.25  # altura do corpo no .glb (20 unidades do gerador ÷ 16)
+## Fauns (e o explorador) que já têm modelo 3D (assets/modelos3d/<id>.glb) aparecem em 3D.
+## Altura e deslocamento de cada modelo ficam em config.json → "modelos3d".
+const ALTURA_MODELO := 1.25  # padrão: altura do corpo no .glb (20 unidades do gerador ÷ 16)
+
+
+static func _info_modelo(id: String) -> Dictionary:
+	return GameData.cfg("modelos3d", {}).get(id, {})
 
 
 func _sincronizar_modelo(a: Actor) -> void:
@@ -382,7 +404,7 @@ func _sincronizar_modelo(a: Actor) -> void:
 	var sb: MeshInstance3D = L[1]
 	var ap: AnimationPlayer = L[2]
 	var alt_mundo := a.altura * a.escala_prof / T
-	var esc := alt_mundo / ALTURA_MODELO * 1.15
+	var esc := alt_mundo / float(L[5]) * 1.15
 	cena.scale = Vector3.ONE * esc
 	var base := p3(a.position, _altura_px(a.position))
 	cena.position = base
@@ -412,18 +434,36 @@ func _sincronizar_modelo(a: Actor) -> void:
 		L[4] = 0.15
 	else:
 		L[4] = maxf(0.0, L[4] - get_process_delta_time())
+	if ap == null and cena.get_child_count() > 0:
+		# modelo sem esqueleto/animação: pulinho ao andar
+		var mod: Node3D = cena.get_child(0)
+		var pes := float(_info_modelo(a.get_meta("modelo3d", a.get_meta("faun_id", a.get_meta("faun_id_selvagem", "")))).get("pes_y", 0.0))
+		var t := Time.get_ticks_msec() / 1000.0
+		mod.position.y = pes + (absf(sin(t * 11.0)) * 0.05 if L[4] > 0.0 else sin(t * 2.0) * 0.008)
 	if ap:
 		var anim := "walk" if L[4] > 0.0 else "idle"
-		if ap.has_animation(anim) and ap.current_animation != anim:
-			ap.play(anim, 0.2)
+		if ap.has_animation(anim):
+			if ap.current_animation != anim or not ap.is_playing():
+				ap.play(anim, 0.2)
+		elif anim == "idle" and ap.has_animation("walk"):
+			# sem animação parada: segura o primeiro quadro da caminhada
+			if ap.is_playing():
+				ap.play("walk", 0.0)
+				ap.seek(float(_info_modelo(a.get_meta("modelo3d", a.get_meta("faun_id", ""))).get("quadro_parado", 0.0)), true)
+				ap.pause()
 	cena.visible = a.visible
 
 
 func _novo_ator(a: Actor) -> void:
-	var fid: String = a.get_meta("faun_id", "")
+	var fid: String = a.get_meta("modelo3d", a.get_meta("faun_id", a.get_meta("faun_id_selvagem", "")))
 	var caminho := "res://assets/modelos3d/%s.glb" % fid
 	if fid != "" and ResourceLoader.exists(caminho):
-		var cena: Node3D = (load(caminho) as PackedScene).instantiate()
+		var info := _info_modelo(fid)
+		var modelo: Node3D = (load(caminho) as PackedScene).instantiate()
+		var cena := Node3D.new()  # pivô: pés no chão, escala uniforme
+		cena.add_child(modelo)
+		modelo.position.y = float(info.get("pes_y", 0.0))
+		modelo.rotation_degrees.y = float(info.get("giro_y", 0.0))
 		add_child(cena)
 		var sb0 := MeshInstance3D.new()
 		sb0.mesh = _plano_sombra
@@ -438,10 +478,18 @@ func _novo_ator(a: Actor) -> void:
 					m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 					(mi as MeshInstance3D).set_surface_override_material(i, m)
 		if ap:
-			for nome in ["idle", "walk"]:
+			# nomes vindos do gerador (ex.: "walk.001") ganham apelido simples ("walk")
+			var lib := ap.get_animation_library("")
+			var apelidos: Dictionary = info.get("anims", {})
+			var sufixo := RegEx.create_from_string("[._]\\d+$")
+			for nome in ap.get_animation_list():
+				var curto: String = apelidos.get(nome, sufixo.sub(String(nome), ""))
+				if lib and curto != nome and not ap.has_animation(curto):
+					lib.add_animation(curto, ap.get_animation(nome))
+			for nome in ["idle", "walk", "run"]:
 				if ap.has_animation(nome):
 					ap.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
-		_atores[a] = [cena, sb0, ap, a.position, 0.0]
+		_atores[a] = [cena, sb0, ap, a.position, 0.0, float(info.get("altura", ALTURA_MODELO))]
 		return
 	var s3 := Sprite3D.new()
 	s3.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y

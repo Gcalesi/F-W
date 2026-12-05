@@ -163,6 +163,11 @@
     ],
     "estagios": [
       {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/forjagro_jovem.png",
+        "olha": "frente"
+      },
+      {
         "estagio": "Adulto",
         "arte": "res://assets/fauns/progressao/forjagro_adulto.png",
         "olha": "frente"
@@ -347,6 +352,11 @@
     ],
     "estagios": [
       {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/cotilim_jovem.png",
+        "olha": "esquerda"
+      },
+      {
         "estagio": "Adulto",
         "arte": "res://assets/fauns/progressao/cotilim_adulto.png",
         "olha": "direita"
@@ -356,7 +366,8 @@
         "arte": "res://assets/fauns/progressao/cotilim_sabio.png",
         "olha": "esquerda"
       }
-    ]
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/cotilim_temporal.png"
   },
   "bullmor": {
     "nome": "Bullmor",
@@ -444,9 +455,17 @@
         "estagio": "Adulto",
         "arte": "res://assets/fauns/progressao/bullmor_adulto.png",
         "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/bullmor_sabio.png",
+        "olha": "esquerda"
       }
     ],
-    "temporal_arte": "res://assets/fauns/progressao/bullmor_temporal.png"
+    "temporal_arte": "res://assets/fauns/progressao/bullmor_temporal.png",
+    "supremo_artes": [
+      "res://assets/fauns/progressao/bullmor_supremo.png"
+    ]
   },
   "hanabum": {
     "nome": "Hanabum",
@@ -568,7 +587,27 @@
           "max": 4
         }
       ]
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/monolisco_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/monolisco_adulto.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/monolisco_sabio.png",
+        "olha": "esquerda"
+      }
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/monolisco_supremo.png"
+    ]
   },
   "viridonte": {
     "nome": "Viridonte",
@@ -697,7 +736,15 @@
         "estagio": "Adulto",
         "arte": "res://assets/fauns/progressao/taturocha_adulto.png",
         "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/taturocha_sabio.png",
+        "olha": "frente"
       }
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/taturocha_supremo.png"
     ]
   },
   "soru": {

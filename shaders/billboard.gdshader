@@ -4,8 +4,11 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float vento = 0.0;   // balanço no topo, em unidades de mundo
+// Durante a batalha: objetos dentro da arena ou na frente dela ficam vazados (x, z, raio, ativo).
+uniform vec4 foco = vec4(0.0);
 
 varying vec4 cor;
+varying float vazado;
 
 void vertex() {
 	vec3 origem = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -23,11 +26,24 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(mundo, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 	cor = COLOR;
+	vazado = 0.0;
+	if (foco.w > 0.5) {
+		vec2 d = origem.xz - foco.xy;
+		// dentro do círculo da arena, ou numa faixa à frente dela (mais perto da câmera)
+		bool dentro = length(d) < foco.z;
+		bool frente = d.y > 0.0 && d.y < foco.z * 1.6 && abs(d.x) < foco.z * 0.9;
+		if (dentro || frente) vazado = 1.0;
+	}
 }
 
 void fragment() {
 	vec4 c = texture(tex, UV);
 	ALBEDO = c.rgb * cor.rgb;
 	ALPHA = c.a;
+	if (vazado > 0.5) {
+		ivec2 q = ivec2(FRAGCOORD.xy);
+		if ((q.x + q.y) % 3 != 0) discard;
+		ALBEDO *= 0.85;
+	}
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 }

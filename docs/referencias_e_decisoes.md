@@ -34,3 +34,10 @@
   - Os Fauns entram um por vez; se um cair, você escolhe o próximo.
 - Todos os valores ficam em `data/config.json` → `demo` e `batalha_campo`.
 - **Ajuste de poder**: a regra Ataque − Defesa (que pode dar 0) deixava alguns confrontos impossíveis. Exemplo: Cotilim (Ataque 2) contra o chefe da Lagoa (Defesa 12) não tirava nenhum dano. Para seguir o requisito "poder ajustado ao poder dos Fauns do jogador", nesta demo os golpes do seu Faun sempre tiram pelo menos 1 de dano em selvagens e chefes. Os golpes dos inimigos seguem a regra original. Para desligar: `data/config.json` → `demo.ajuste_poder` = false.
+
+## Atualização da pasta Faun-World-Assets (Drive) — 05/12/2026
+- **Modelos 3D:** `Gah.glb` → `assets/modelos3d/gah.glb` (explorador Gah em 3D no mundo e na batalha; animação de caminhada; parado = 1º quadro da caminhada, pois o arquivo não tem "idle"). `Bullmor_bebe-3D.glb` → `assets/modelos3d/bullmor.glb` (sem esqueleto/animação: o jogo faz um pulinho ao andar). Ajustes por modelo em `config.json → modelos3d`.
+- **Novas formas:** Forjagro Jovem; Cotilim Jovem e Temporal; Monolisco Jovem/Adulto/Sábio/Supremo; Taturocha Sábio/Supremo; Bullmor Sábio/Supremo.
+- **Chefes (pasta BOSS, um por elemento):** Floresta = Bocarraiz; Lagoa = Abissírio Temporal; Penhascos = Nubrak Sábio; Cânion = Bräunt (Vale = Tyrex e Caldeira = Alebrasa já estavam). Os atributos continuam os do Faun-base anterior (viridonte, pearlum, sinfonix, soru) até chegarem fichas próprias.
+- **Batalha:** árvores e objetos dentro/na frente da arena ficam vazados durante a luta.
+- **Ainda sem uso (aguardando regras/dados):** `Animação_Olhos_Gah.png` (piscar), `Cartas_Bots_e_Boss_Preview.png` (Bots e Dr. Van Kriegs), itens da pasta Itens do Drive (saquinho de petiscos, argola, maletas, bússola, binóculos etc.), e Fauns novos sem ficha (Abissírio, Atolnar, Voltíbio, Flarin, Meteorix, Nubrak, Sifonix, Zefrino...).
