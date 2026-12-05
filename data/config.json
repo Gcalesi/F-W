@@ -81,5 +81,12 @@
   "dano_minimo": 0
  },
  "encontros_capim": false,
- "mapa_editavel": true
+ "mapa_editavel": true,
+ "itens": {
+  "joia_suprema": {
+   "nome": "Jóia Suprema",
+   "arte": "res://assets/itens/joia_suprema.png",
+   "_regras": "Liberada após desbloquear todos os biomas; vale para um único Faun na jornada inteira; ascensão Suprema temporária a partir do Adulto ou Sábio, depende do vínculo (valor a definir)."
+  }
+ }
 }
