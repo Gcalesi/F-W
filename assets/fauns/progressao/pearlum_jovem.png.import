@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/pearlum_jovem.png-0e59c5108beb162a41f8a6b2a6d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
