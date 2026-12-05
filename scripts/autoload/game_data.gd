@@ -30,6 +30,28 @@ func recarregar() -> void:
 	exploradores = _ler("res://data/exploradores.json")
 	config = _ler("res://data/config.json")
 	mundo = _ler("res://data/mundo.json")
+	_fichas_chefes()
+
+
+## Cada chefe de bioma vira uma ficha "chefe_<bioma>" (atributos do Faun-base, nome e arte do chefe),
+## para poder ser capturado, catalogado na Faunpedia e guardado na Pasta.
+func _fichas_chefes() -> void:
+	var chefes: Dictionary = config.get("demo", {}).get("chefes", {})
+	for bid in chefes:
+		var dc: Dictionary = chefes[bid]
+		if not fauns.has(dc.get("base", "")):
+			continue
+		var f: Dictionary = (fauns[dc["base"]] as Dictionary).duplicate(true)
+		f["nome"] = dc["nome"]
+		f["arte"] = dc["arte"]
+		f["olha"] = dc.get("olha", "esquerda")
+		f["carta"] = ""
+		f["chefe"] = true
+		f["base"] = dc["base"]
+		f["descricao"] = "Chefe de %s." % biomas.get(bid, {}).get("nome", bid)
+		for k in ["estagios", "supremo_artes", "temporal_arte"]:
+			f.erase(k)
+		fauns["chefe_" + bid] = f
 
 
 func _ler(path: String) -> Dictionary:
@@ -122,6 +144,7 @@ func _registrar_controles() -> void:
 	_acao("voltar", [KEY_ESCAPE, KEY_BACK])
 	_acao("faunpedia", [KEY_F, KEY_TAB])
 	_acao("mochila", [KEY_I, KEY_B])
+	_acao("lancar_carta", [KEY_C])
 	_acao("historico", [KEY_H])
 	# batalha no mapa
 	_acao("atacar", [KEY_J])

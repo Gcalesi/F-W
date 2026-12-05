@@ -65,8 +65,9 @@ func _montar() -> void:
 	_botoes.append({"tipo": "especial", "i": 0, "c": C + Vector2(108, -160) * e, "r": 50.0 * e, "rot": String(bt.aliado.f.especial()["nome"])})
 	_botoes.append({"tipo": "esquiva", "i": 0, "c": C + Vector2(-120, 92) * e, "r": 48.0 * e, "rot": "ESQUIVA"})
 	var topo := Vector2(s.end.x - 52 * e, s.position.y + 172 * e)
-	_botoes.append({"tipo": "itens", "i": 0, "c": topo, "r": 34.0 * e, "rot": "Itens"})
-	_botoes.append({"tipo": "fugir", "i": 0, "c": topo + Vector2(0, 80) * e, "r": 32.0 * e, "rot": "Fugir"})
+	_botoes.append({"tipo": "carta", "i": 0, "c": topo - Vector2(0, 10) * e, "r": 36.0 * e, "rot": "Carta"})
+	_botoes.append({"tipo": "itens", "i": 0, "c": topo + Vector2(0, 72) * e, "r": 32.0 * e, "rot": "Itens"})
+	_botoes.append({"tipo": "fugir", "i": 0, "c": topo + Vector2(0, 146) * e, "r": 30.0 * e, "rot": "Fugir"})
 	queue_redraw()
 
 
@@ -104,6 +105,8 @@ func _input(e: InputEvent) -> void:
 					bt.acao("esquiva")
 				"itens":
 					bt.acao("itens")
+				"carta":
+					bt.acao("carta")
 				"fugir":
 					bt.acao("fugir")
 			get_viewport().set_input_as_handled()
@@ -242,8 +245,9 @@ func _desenhar_botao(f: Font, b: Dictionary, cor_elem: Color) -> void:
 			if bt.aliado.est < float(bt.c("custo_esquiva", 25)):
 				borda = Color("ffb347")
 		"itens":
-			borda = Color(1, 1, 1, 0.35)
-			fundo.a = 0.5
+			borda = Color("9fe39b")
+		"carta":
+			borda = UIKit.DOURADO
 		"fugir":
 			borda = Color("ff8d8d")
 	if _pisca.has(b) or (not _mira.is_empty() and _mira["b"] == b):
@@ -268,6 +272,12 @@ func _desenhar_botao(f: Font, b: Dictionary, cor_elem: Color) -> void:
 	elif tipo == "esquiva":
 		_texto_centro(f, c + Vector2(0, -4) * _escala, "»", int(30 * _escala), Color(1, 1, 1, a_txt))
 		_texto_centro(f, c + Vector2(0, 22) * _escala, "ESQUIVA", int(13 * _escala), Color(1, 1, 1, a_txt))
+	elif tipo == "carta":
+		var tx := GameData.tex("res://assets/itens/carta_azul.png")
+		if tx:
+			var tam := Vector2(r * 0.9, r * 1.24)
+			draw_texture_rect(tx, Rect2(c - tam / 2.0 - Vector2(0, 6 * _escala), tam), false)
+		_texto_centro(f, c + Vector2(0, r * 0.78), "%d" % Game.total_cartas(), int(13 * _escala), Color.WHITE)
 	elif tipo == "itens" or tipo == "fugir":
 		_texto_centro(f, c + Vector2(0, 6) * _escala, b["rot"], int(14 * _escala), Color(1, 1, 1, 0.85))
 	else:
@@ -304,3 +314,10 @@ func _quebrar(f: Font, t: String, larg: float, tam: int) -> Array:
 	if atual != "":
 		linhas.append(atual)
 	return linhas.slice(0, 3)
+
+
+## Destaca um botão (ex.: habilidade que recebeu o Fragmento Energizado).
+func destacar(chave: String) -> void:
+	for b in _botoes:
+		if bt.chave_do_botao(b["tipo"], b["i"]) == chave and b["tipo"] == "hab":
+			_pisca[b] = 1.2

@@ -62,6 +62,9 @@ class Comb:
 	var acertou := false
 	var dash_dir := Vector2.ZERO
 	var dash_vel := 0.0
+	var protetor := false     # veste o Protetor de Cristal
+	var protetor_t := 0.0     # recarga restante do Protetor
+	var capa := false         # veste a Capa de Bioma
 	var aviso: Node2D
 
 
@@ -149,7 +152,7 @@ func _anunciar_bonus_bioma(bioma: Dictionary) -> void:
 		var partes: Array = []
 		for at in k.f.bonus:
 			partes.append("+%d %s" % [int(k.f.bonus[at]), {"ataque": "Ataque", "defesa": "Defesa", "vida": "Vida"}.get(at, at)])
-		linhas.append("%s está em casa (%s): %s" % [k.f.nome, bioma.get("nome", ""), ", ".join(partes)])
+		linhas.append(("%s veste a Capa de Bioma (%s): %s" if k.capa else "%s está em casa (%s): %s") % [k.f.nome, bioma.get("nome", ""), ", ".join(partes)])
 	if linhas.is_empty():
 		if tutorial:
 			linhas.append("Nenhum dos dois é do elemento deste bioma: sem bônus de bioma aqui.")
@@ -169,6 +172,9 @@ func _comb(id: String, lado: String, a: Actor, bioma: Dictionary, nivel: int) ->
 	k.f.setup(id, GameData.faun(id), lado, bioma, nivel)
 	k.a = a
 	k.lado = lado
+	if lado == "aliado":
+		k.protetor = Game.tem_equipado(id, "protetor")
+		k.capa = Game.tem_equipado(id, "capa") and k.f.forcar_bioma(bioma)
 	k.est_max = float(c("estamina_max", 100))
 	k.est = k.est_max
 	return k
@@ -212,6 +218,7 @@ func _physics_process(dt: float) -> void:
 		return
 	for k in [aliado, selvagem]:
 		_tick(k, dt)
+	aliado.protetor_t = maxf(0.0, aliado.protetor_t - dt)
 	if not _fim:
 		_controle_jogador(dt)
 		_ia_selvagem(dt)
@@ -338,6 +345,8 @@ func _input(e: InputEvent) -> void:
 		acao("especial")
 	elif e.is_action_pressed("itens"):
 		acao("itens")
+	elif e.is_action_pressed("lancar_carta"):
+		acao("carta")
 	elif e.is_action_pressed("fugir") or e.is_action_pressed("voltar"):
 		acao("fugir")
 	else:
@@ -403,7 +412,9 @@ func acao(tipo: String, i: int = 0) -> void:
 		"esquiva":
 			_esquivar(k)
 		"itens":
-			_mensagem("Itens: ainda não definidos.", Color("9fd8ff"))
+			_menu_itens()
+		"carta":
+			_menu_carta(false)
 		"fugir":
 			_fugir()
 
@@ -716,6 +727,12 @@ func _dano(alvo: Comb, v: int, sem_reducao := false) -> void:
 	var f := alvo.f
 	if not sem_reducao:
 		v = maxi(0, v - f.reducao)
+	if alvo.protetor and alvo.protetor_t <= 0.0 and v > 0 and alvo == aliado:
+		var abs_v := mini(v, int(Game.regra("protetor_absorve", 3)))
+		v -= abs_v
+		alvo.protetor_t = float(Game.regra("protetor_recarga_s", 10.0))
+		_flutuante(alvo.a, "Protetor −%d" % abs_v, Color("8ff0ff"), 24)
+		_brilho(alvo.a, Color(0.7, 1.4, 1.6))
 	if v > 0:
 		f.vida = maxi(0, f.vida - v)
 		f.marcadores += 1
@@ -909,13 +926,18 @@ func _terminar(venceu: bool) -> void:
 	_mensagem("Vitória!" if venceu else "%s precisa descansar." % aliado.f.nome, UIKit.DOURADO if venceu else Color("ff8d8d"), 40)
 	await get_tree().create_timer(1.0).timeout
 	var res := Game.resultado_batalha(venceu, aliado_id, selvagem.f.nivel)
+	if venceu:
+		var mv: Dictionary = Game.regra("moedas_vitoria", {"base": 8, "por_nivel": 2})
+		var ganho := int(mv.get("base", 8)) + int(mv.get("por_nivel", 2)) * selvagem.f.nivel
+		Game.moedas += ganho
+		_flutuante(aliado.a, "+%d moedas" % ganho, UIKit.DOURADO, 24)
 	if res["forma"] != res["forma_antes"]:
 		var asc := AscensaoFX.tocar(aliado_id, res["forma_antes"], res["forma"])
 		await asc.terminou
 		if aliado_id == Game.inicial_id:
 			w.trocar_forma_parceiro(res["forma"])
 	_mostrar_progresso(res)
-	if venceu and chefe:
+	if venceu and chefe and Game.total_cartas() <= 0:
 		Game.missoes["chefe"] = true
 		await get_tree().create_timer(3.5).timeout
 		_encerrar()
@@ -933,51 +955,182 @@ func _terminar(venceu: bool) -> void:
 
 
 func _mostrar_convite() -> void:
-	var box := UIKit.hbox(18)
+	var box := UIKit.hbox(12)
 	box.name = "Convite"
 	var nome := selvagem.f.nome
-	var cartas := int(Game.itens.get("carta", 0))
-	var b1 := UIKit.botao("Lançar carta em %s (%d)" % [nome, cartas], 20, Vector2(330, 60))
-	b1.disabled = cartas <= 0
-	var b2 := UIKit.botao("Deixar ir", 20, Vector2(200, 60))
-	box.add_child(b1)
+	box.add_child(UIKit.label("Lançar Cartinha em %s:" % nome, 20, UIKit.MARFIM))
+	var primeiro: Button = null
+	for o in Captura.opcoes(float(dados_selvagem.get("vinculo", 0.0)), true):
+		var b := UIKit.botao("%s\n%s" % [o["rotulo"], o["sub"]], 16, Vector2(150, 64))
+		b.name = "Convite_" + String(o["chave"])
+		b.icon = GameData.tex(o["arte"])
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 30)
+		b.pressed.connect(_convidar.bind(String(o["chave"])))
+		box.add_child(b)
+		if primeiro == null:
+			primeiro = b
+	var b2 := UIKit.botao("Deixar ir" if not chefe else "Seguir em frente", 18, Vector2(170, 64))
 	box.add_child(b2)
 	hud.get_node("Raiz").add_child(box)
-	box.position = Vector2(640 - 274, 560)
-	b1.grab_focus()
+	box.reset_size()
+	box.position = Vector2(640 - box.size.x / 2.0, 440 if Game.toque() else 560)
+	if primeiro:
+		primeiro.grab_focus()
 	_h["convite"] = box
-	b1.pressed.connect(_convidar)
 	b2.pressed.connect(func():
+		(_h["convite"] as Control).queue_free()
+		_h.erase("convite")
+		if chefe:
+			_fim_chefe()
+			return
 		w.selvagens.remover(selvagem_ator)
 		_encerrar())
 
 
-func _convidar() -> void:
-	if not _h.has("convite"):
+## Depois de vencer (ou capturar) o chefe.
+func _fim_chefe(capturado := false) -> void:
+	Game.missoes["chefe"] = true
+	await get_tree().create_timer(0.6).timeout
+	var ator := selvagem_ator
+	var ww = w
+	_encerrar()
+	if capturado and is_instance_valid(ator):
+		ator.queue_free()
+	ww.vitoria_chefe()
+
+
+## Lança a Cartinha depois da vitória (alvo derrotado).
+func _convidar(item: String = "carta_vermelha") -> void:
+	if not _h.has("convite") or Game.qtd(item) <= 0:
 		return
-	(_h["convite"] as Control).queue_free()
-	_h.erase("convite")
+	(_h["convite"] as Control).visible = false
+	var r := await _lancar_em_selvagem(item, true)
+	if r["ok"]:
+		return
+	_mensagem(r["motivo"] + ("" if r["gastou"] else " A carta voltou."), Color("ff8d8d"), 24)
+	if is_instance_valid(_h.get("convite")):
+		(_h["convite"] as Control).queue_free()
+		_h.erase("convite")
+	_mostrar_convite()
+
+
+## Menu de cartas no meio da luta (câmera lenta). O lançamento não para o combate.
+func _menu_carta(derrotado: bool) -> void:
+	if _fim or Game.total_cartas() <= 0:
+		if Game.total_cartas() <= 0:
+			_mensagem("Sem Cartinhas Faun na pasta.", Color("ff8d8d"))
+		return
+	var sel := SeletorItens.abrir(self, "Lançar Cartinha em %s" % selvagem.f.nome, Captura.opcoes(float(dados_selvagem.get("vinculo", 0.0)), derrotado), float(Game.regra("camera_lenta_menu", 0.25)))
+	var item: String = await sel.escolhido
+	if item == "" or _fim or not ativa:
+		return
+	var r := await _lancar_em_selvagem(item, derrotado)
+	if not r["ok"] and not _fim:
+		_mensagem(r["motivo"] + ("" if r["gastou"] else " A carta voltou."), Color("ff8d8d"), 22)
+
+
+## Voo da carta e resultado. Sucesso: a Faunpedia transforma o Faun em carta e a luta acaba.
+func _lancar_em_selvagem(item: String, derrotado: bool) -> Dictionary:
+	var de: Vector2 = w.projetar.call(w.jogador.position, 1.2) if w.projetar.is_valid() else Vector2(400, 400)
+	var ate: Vector2 = w.projetar.call(selvagem.a.position, 0.8) if w.projetar.is_valid() else Vector2(800, 300)
+	var lc := LancarCarta.voar(self, de, ate, item)
+	await lc.chegou
+	var r := Captura.tentar(item, float(dados_selvagem.get("vinculo", 0.0)), derrotado, _rng)
+	if not r["ok"]:
+		return r
+	_fim = true
 	var id := selvagem.f.id
 	var nome := selvagem.f.nome
-	# o selvagem se aproxima do explorador
-	selvagem.estado = "livre"
-	selvagem.a.modulate = Color.WHITE
-	var tw := create_tween()
-	tw.tween_property(selvagem.a, "position", w.jogador.position + Vector2(46, 8), 1.0).set_trans(Tween.TRANS_SINE)
-	await tw.finished
-	selvagem.a.pular()
-	await get_tree().create_timer(0.4).timeout
-	Game.itens["carta"] = int(Game.itens.get("carta", 0)) - 1
-	var novo := Game.capturar(id, "combate")
+	var rota := "vinculo" if item == "carta_verde" else "combate"
+	var novo := Game.capturar(id, rota, float(dados_selvagem.get("vinculo", 0.0)))
 	await CartaCaptura.revelar(self, id, nome, novo, GameData.bioma(Game.bioma_id).get("nome", ""))
+	if chefe:
+		selvagem_ator.visible = false
+		_fim_chefe(true)
+		return r
 	w.selvagens.remover(selvagem_ator)
 	_encerrar()
 	if novo:
-		Game.missoes["captura_combate"] = true
-		w.aviso("%s entrou para a equipe pela rota do combate: começa com vínculo baixo (%d), mas com a mesma força (Nv %d)." % [nome, int(GameData.cfg("demo", {}).get("vinculo_rota_combate", 20)), Game.nivel_de(id)])
+		if derrotado or rota == "combate":
+			Game.missoes["captura_combate"] = true
+		if rota == "vinculo":
+			Game.missoes["amizade"] = true
+		w.aviso("A Faunpedia registrou %s como carta na sua Pasta (vínculo %d, Nv %d)." % [nome, int(Game.membro(id).get("vinculo", 0)), Game.nivel_de(id)])
 	else:
 		w.aviso("Você já tem um %s na equipe." % nome)
 	w.atualizar_missoes()
+	return r
+
+
+## Itens de batalha: Kit de Cuidados, Maleta de Campo (cura OU remove condição) e Fragmento Energizado.
+func _menu_itens() -> void:
+	if _fim:
+		return
+	var cat: Dictionary = GameData.cfg("itens", {})
+	var ops: Array = []
+	if Game.qtd("kit") > 0:
+		ops.append({"chave": "kit", "rotulo": "Kit de Cuidados (%d)" % Game.qtd("kit"), "sub": "+%d Vida e limpa" % int(Game.regra("kit_cura", 4)), "arte": cat["kit"]["arte"]})
+	if Game.qtd("maleta") > 0:
+		ops.append({"chave": "maleta", "rotulo": "Maleta do Dr. Felps", "sub": "%d suprimentos" % Game.maleta_cargas, "arte": cat["maleta"]["arte"], "ativo": Game.maleta_cargas > 0})
+	if Game.qtd("fragmento") > 0:
+		var alvo := _hab_mais_lenta()
+		ops.append({"chave": "fragmento", "rotulo": "Fragmento (%d)" % Game.qtd("fragmento"), "sub": ("adianta: " + alvo["nome"]) if not alvo.is_empty() else "nada recarregando", "arte": cat["fragmento"]["arte"], "ativo": not alvo.is_empty()})
+	if ops.is_empty():
+		_mensagem("Nenhum item de batalha na mochila.", Color("9fd8ff"))
+		return
+	var lento := float(Game.regra("camera_lenta_menu", 0.25))
+	var sel := SeletorItens.abrir(self, "Usar item em %s" % aliado.f.nome, ops, lento)
+	var it: String = await sel.escolhido
+	if it == "" or _fim:
+		return
+	match it:
+		"kit":
+			Game.gastar_item("kit")
+			_curar(aliado, int(Game.regra("kit_cura", 4)))
+			_limpar_condicao(aliado)
+		"maleta":
+			var s2 := SeletorItens.abrir(self, "Maleta de Campo: qual tratamento?", [
+				{"chave": "cura", "rotulo": "Curar", "sub": "+%d Vida" % int(Game.regra("maleta_cura", 3))},
+				{"chave": "limpa", "rotulo": "Remover condição", "sub": "defesa quebrada etc."}], lento)
+			var tr: String = await s2.escolhido
+			if tr == "" or _fim or Game.maleta_cargas <= 0:
+				return
+			Game.maleta_cargas -= 1
+			if tr == "cura":
+				_curar(aliado, int(Game.regra("maleta_cura", 3)))
+			else:
+				_limpar_condicao(aliado)
+		"fragmento":
+			var alvo2 := _hab_mais_lenta()
+			if alvo2.is_empty():
+				return
+			Game.gastar_item("fragmento")
+			aliado.cds[alvo2["chave"]] = float(aliado.cds[alvo2["chave"]]) * (1.0 - float(Game.regra("fragmento_adianta", 0.6)))
+			_flutuante(aliado.a, "Recarga: %s" % alvo2["nome"], Color("c9a7ff"), 24)
+			if hud_toque:
+				hud_toque.destacar(alvo2["chave"])
+	_brilho(aliado.a, Color(1.2, 1.5, 1.2))
+
+
+func _limpar_condicao(k: Comb) -> void:
+	var tinha := k.f.quebra_def > 0
+	k.f.quebra_def = 0
+	_flutuante(k.a, "Condição removida" if tinha else "Sem condições", Color("9fe39b"), 22)
+
+
+## Habilidade do aliado com mais recarga pela frente (alvo do Fragmento Energizado).
+func _hab_mais_lenta() -> Dictionary:
+	var melhor := {}
+	var mx := 0.05
+	var habs := aliado.f.habilidades()
+	for i in habs.size():
+		var ch := "hab_%d" % i
+		var cd := float(aliado.cds.get(ch, 0.0))
+		if cd > mx:
+			mx = cd
+			melhor = {"chave": ch, "nome": String(habs[i]["nome"])}
+	return melhor
 
 
 func _fugir() -> void:
@@ -1298,7 +1451,7 @@ func _montar_botoes(raiz: Control) -> void:
 		defs.append([String(habs[i]["nome"]), "hab", i, str(i + 1)])
 	defs.append(["★ " + String(aliado.f.especial()["nome"]), "especial", 0, "Q"])
 	var col := UIKit.vbox(8)
-	col.position = Vector2(1280 - 24 - 250, 300 if toque else 360)
+	col.position = Vector2(1280 - 24 - 250, 300 if toque else 312)
 	raiz.add_child(col)
 	_h["botoes"] = []
 	for d in defs:
@@ -1315,15 +1468,22 @@ func _montar_botoes(raiz: Control) -> void:
 	linha.add_child(esq)
 	var itens := UIKit.botao("Itens" if toque else "Itens [R]", 17, Vector2(121, 50 if toque else 40))
 	itens.focus_mode = Control.FOCUS_NONE
-	itens.modulate.a = 0.55
 	itens.pressed.connect(acao.bind("itens", 0))
 	linha.add_child(itens)
+	var carta := UIKit.botao("Cartinha [C]", 17, Vector2(250, 40))
+	carta.name = "BotaoCarta"
+	carta.focus_mode = Control.FOCUS_NONE
+	carta.icon = GameData.tex("res://assets/itens/carta_azul.png")
+	carta.expand_icon = true
+	carta.add_theme_constant_override("icon_max_width", 22)
+	carta.pressed.connect(acao.bind("carta", 0))
+	col.add_child(carta)
 	var fug := UIKit.botao("Fugir" if toque else "Fugir [X]", 15, Vector2(250, 36))
 	fug.focus_mode = Control.FOCUS_NONE
 	fug.pressed.connect(acao.bind("fugir", 0))
 	col.add_child(fug)
 	if not toque:
-		var dica := UIKit.label("WASD move o Faun · mouse mira · clique esquerdo (ou J) ataca · 1-3 habilidades · Q especial · clique direito/Espaço esquiva", 15, UIKit.TEXTO_SUAVE, true)
+		var dica := UIKit.label("WASD move o Faun · mouse mira · clique esquerdo (ou J) ataca · 1-3 habilidades · Q especial · clique direito/Espaço esquiva · R itens · C cartinha", 15, UIKit.TEXTO_SUAVE, true)
 		dica.position = Vector2(24, 690)
 		raiz.add_child(dica)
 

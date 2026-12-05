@@ -13,6 +13,7 @@ var _joy: Control
 var _btn_e: Button
 var _btn_fp: Button
 var _btn_menu: Button
+var _btn_c: Button
 var em_batalha := false  # na luta, o lado direito é do HUD de batalha
 
 
@@ -57,6 +58,34 @@ func _ready() -> void:
 	_btn_e.add_child(lupa)
 	_btn_e.pressed.connect(_enviar.bind("interagir"))
 	raiz.add_child(_btn_e)
+	# Cartinha Faun: lançamento à distância no Faun mais perto
+	_btn_c = Button.new()
+	_btn_c.name = "BotaoCarta"
+	_btn_c.custom_minimum_size = Vector2(96, 96)
+	_btn_c.size = Vector2(96, 96)
+	_btn_c.position = Vector2(1166, 500)
+	_btn_c.focus_mode = Control.FOCUS_NONE
+	var nc := UIKit.estilo(Color(0.04, 0.1, 0.2, 0.92), UIKit.DOURADO, 48, 4)
+	_btn_c.add_theme_stylebox_override("normal", nc)
+	_btn_c.add_theme_stylebox_override("hover", nc)
+	_btn_c.add_theme_stylebox_override("pressed", UIKit.estilo(Color(0.12, 0.2, 0.34, 0.96), UIKit.DOURADO, 48, 4))
+	_btn_c.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var ic := TextureRect.new()
+	ic.texture = GameData.tex("res://assets/itens/carta_azul.png")
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.position = Vector2(20, 12)
+	ic.size = Vector2(56, 62)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_btn_c.add_child(ic)
+	var lc := UIKit.label("Carta", 14, Color.WHITE, true)
+	lc.position = Vector2(0, 72)
+	lc.size = Vector2(96, 20)
+	lc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_btn_c.add_child(lc)
+	_btn_c.pressed.connect(_enviar.bind("lancar_carta"))
+	raiz.add_child(_btn_c)
 	definir_acao("")
 
 
@@ -70,6 +99,7 @@ func _process(_dt: float) -> void:
 	var livre := not Game.bloqueado()
 	visible = livre
 	_btn_e.visible = not em_batalha
+	_btn_c.visible = not em_batalha and Game.total_cartas() > 0
 	if not livre and _dedo != -1:
 		_soltar()
 

@@ -63,6 +63,18 @@ func setup(p_id: String, p_data: Dictionary, p_lado: String, bioma: Dictionary, 
 	vida = vida_max
 
 
+## Capa de Bioma: recebe o bônus do bioma atual mesmo sendo de outro elemento (só quem a veste).
+func forcar_bioma(bioma: Dictionary) -> bool:
+	if bioma.is_empty() or not bonus.is_empty() or not bioma.has("bonus"):
+		return false
+	bonus = (bioma["bonus"].get(lado, bioma["bonus"].get("aliado", {})) as Dictionary).duplicate()
+	vida_max = vida_ficha + int(bonus.get("vida", 0))
+	atq = atq_ficha + int(bonus.get("ataque", 0))
+	def_base = def_ficha + int(bonus.get("defesa", 0))
+	vida = vida_max
+	return true
+
+
 func defesa() -> int:
 	return maxi(0, def_base + buff_def_temp + estado_def + concha_val + pedra_def + ninho_def - quebra_def)
 

@@ -110,11 +110,27 @@ func _montar_pasta() -> void:
 	var cartas: Array = []
 	for e in Game.equipe:
 		cartas.append(e["id"])
+	match Game.pasta_ordem:
+		"nome":
+			cartas.sort_custom(func(a, b): return String(GameData.faun(a)["nome"]) < String(GameData.faun(b)["nome"]))
+		"elemento":
+			cartas.sort_custom(func(a, b): return String(GameData.faun(a)["elemento"]) < String(GameData.faun(b)["elemento"]))
+		"nivel":
+			cartas.sort_custom(func(a, b): return Game.nivel_de(a) > Game.nivel_de(b))
 	var cab := UIKit.hbox(16)
 	_outra.add_child(cab)
 	cab.add_child(UIKit.label("Pasta de cartas", 28, UIKit.MARFIM))
 	cab.add_child(UIKit.pilula("%d %s" % [cartas.size(), "carta" if cartas.size() == 1 else "cartas"]))
-	cab.add_child(UIKit.pilula("Cartas em branco: %d" % int(Game.itens.get("carta", 0))))
+	cab.add_child(UIKit.pilula("Cartinhas Faun: %d" % Game.total_cartas()))
+	var ord := UIKit.hbox(6)
+	_outra.add_child(ord)
+	ord.add_child(UIKit.label("Organizar por:", 15, UIKit.TEXTO_SUAVE))
+	for o in [["chegada", "Chegada"], ["nome", "Nome"], ["elemento", "Elemento"], ["nivel", "Nível"]]:
+		var bo := UIKit.botao(o[1], 14, Vector2(110, 34))
+		bo.name = "Ordem_" + o[0]
+		bo.modulate = Color(1.25, 1.15, 0.7) if Game.pasta_ordem == o[0] else Color.WHITE
+		bo.pressed.connect(func(): Game.pasta_ordem = o[0]; _montar_pasta())
+		ord.add_child(bo)
 	if cartas.is_empty():
 		_outra.add_child(UIKit.label("Nenhuma carta ainda. Recrute um Faun para guardar a carta dele aqui.", 18, UIKit.TEXTO_SUAVE))
 		return
@@ -154,29 +170,39 @@ func _montar_pasta() -> void:
 
 
 # ---------------------------------------------------------------- Itens
+const ORDEM_ITENS := ["carta_verde", "carta_vermelha", "carta_azul", "carta_amarela", "frutinha", "petisco", "presente",
+	"brinquedo", "diario", "binoculos", "bussola", "kit", "maleta", "fragmento", "protetor", "capa", "pasta", "faunpedia", "joia_suprema"]
+
+
 func _desc_item(chave: String) -> String:
-	var ganho: Dictionary = GameData.cfg("demo", {}).get("ganho", {})
-	match chave:
-		"petisco", "fruta", "presente":
-			return "Ofereça a um Faun selvagem ao se aproximar: +%d de vínculo (varia com a personalidade)." % int(ganho.get(chave, 0))
-		"carta":
-			return "Lance num Faun para recrutá-lo: com vínculo 100, ou depois de vencê-lo na luta."
 	var it: Dictionary = GameData.cfg("itens", {}).get(chave, {})
-	return String(it.get("descricao", ""))
+	var d := String(it.get("descricao", ""))
+	match chave:
+		"frutinha", "petisco", "presente":
+			d += " (+%d de vínculo, varia com o temperamento)" % int(GameData.cfg("demo", {}).get("ganho", {}).get(chave, 0))
+		"maleta":
+			d += "  Suprimentos: %d/%d." % [Game.maleta_cargas, int(Game.regra("maleta_cargas", 3))]
+		"carta_amarela":
+			d += "  Obtidas na campanha: %d/%d." % [Game.amarelas_obtidas, int(Game.regra("amarela_teto_campanha", 4))]
+	return d
 
 
 func _montar_itens() -> void:
 	_limpar_outra()
-	_outra.add_child(UIKit.label("Itens", 28, UIKit.MARFIM))
+	var cab := UIKit.hbox(14)
+	_outra.add_child(cab)
+	cab.add_child(UIKit.label("Itens", 28, UIKit.MARFIM))
+	cab.add_child(UIKit.pilula("Moedas: %d" % Game.moedas))
+	cab.add_child(UIKit.pilula("Cartinhas: %d" % Game.total_cartas()))
 	var catalogo: Dictionary = GameData.cfg("itens", {})
-	var ordem := ["petisco", "fruta", "presente", "carta"]
+	var ordem: Array = ORDEM_ITENS.duplicate()
 	for k in Game.itens.keys():
 		if not ordem.has(k):
 			ordem.append(k)
 	var algum := false
 	for k in ordem:
-		var qtd := int(Game.itens.get(k, 0))
-		if qtd <= 0 and k != "carta":
+		var qtd := Game.qtd(k)
+		if qtd <= 0:
 			continue
 		algum = true
 		var it: Dictionary = catalogo.get(k, {})
@@ -191,14 +217,51 @@ func _montar_itens() -> void:
 		h.add_child(v)
 		var linha := UIKit.hbox(12)
 		v.add_child(linha)
-		linha.add_child(UIKit.label(String(it.get("nome", k.capitalize())), 24, Color.WHITE))
-		linha.add_child(UIKit.pilula("× %d" % qtd))
-		var ds := UIKit.label(_desc_item(k), 16, UIKit.TEXTO)
+		linha.add_child(UIKit.label(String(it.get("nome", k.capitalize())), 22, Color.WHITE))
+		var tipo := String(it.get("tipo", ""))
+		if tipo in ["consumivel", "carta"]:
+			linha.add_child(UIKit.pilula("× %d" % qtd))
+		else:
+			linha.add_child(UIKit.pilula({"ferramenta": "Ferramenta", "equipamento": "Equipamento", "padrao": "Padrão", "progressao": "Progressão"}.get(tipo, ""), Color("7fe0ff"), 15))
+		var ds := UIKit.label(_desc_item(k), 15, UIKit.TEXTO)
 		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ds.custom_minimum_size = Vector2(900, 0)
+		ds.custom_minimum_size = Vector2(760, 0)
 		v.add_child(ds)
+		# ações
+		if k in ["binoculos", "bussola"]:
+			var bu := UIKit.botao("Usar", 16, Vector2(130, 42))
+			bu.name = "Usar_" + k
+			bu.pressed.connect(_usar_ferramenta.bind(k))
+			h.add_child(bu)
+		elif tipo == "equipamento":
+			var quem := Game.equipado_em(k)
+			var be := UIKit.botao("Em: %s" % (GameData.faun(quem)["nome"] if quem != "" else "ninguém"), 15, Vector2(170, 42))
+			be.name = "Equipar_" + k
+			be.pressed.connect(_trocar_equipamento.bind(k))
+			h.add_child(be)
 	if not algum:
 		_outra.add_child(UIKit.label("A mochila está vazia.", 18, UIKit.TEXTO_SUAVE))
+
+
+## Equipamento passa para o próximo Faun da equipe (ou para ninguém).
+func _trocar_equipamento(item: String) -> void:
+	var ids: Array = [""]
+	for e in Game.equipe:
+		ids.append(e["id"])
+	var atual := Game.equipado_em(item)
+	var prox: String = ids[(ids.find(atual) + 1) % ids.size()]
+	if prox == "":
+		Game.equipamentos.erase(item)
+	else:
+		Game.equipamentos[item] = prox
+	_montar_itens()
+
+
+func _usar_ferramenta(item: String) -> void:
+	var cena = get_tree().current_scene
+	_fechar()
+	if cena and cena.has_method("usar_item"):
+		cena.usar_item(item)
 
 
 func _icone_item(chave: String, arte: String) -> Control:
@@ -227,9 +290,16 @@ func _montar_lista() -> void:
 	if na_equipe > 0:
 		_lista.add_child(UIKit.label("EQUIPE", 14, UIKit.DOURADO))
 		_lista.add_child(_grade(_ids.slice(0, na_equipe)))
-	if _ids.size() > na_equipe:
+	var avist: Array = []
+	var chefes: Array = []
+	for id in _ids.slice(na_equipe):
+		(chefes if GameData.faun(id).get("chefe", false) else avist).append(id)
+	if not avist.is_empty():
 		_lista.add_child(UIKit.label("AVISTADOS", 14, UIKit.DOURADO))
-		_lista.add_child(_grade(_ids.slice(na_equipe)))
+		_lista.add_child(_grade(avist))
+	if not chefes.is_empty():
+		_lista.add_child(UIKit.label("CHEFES", 14, UIKit.DOURADO))
+		_lista.add_child(_grade(chefes))
 	if not Game.registros.is_empty():
 		_lista.add_child(UIKit.label("REGISTROS", 14, UIKit.DOURADO))
 		for r in Game.registros:
@@ -344,11 +414,17 @@ func _mostrar(id: String) -> void:
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(500, 0)
 	_det.add_child(desc)
+	var acoes := UIKit.hbox(10)
+	_det.add_child(acoes)
 	if capturado and d.get("carta", "") != "":
 		var bc := UIKit.botao("Ver ilustração" if _ver_carta else "Ver carta", 15, Vector2(170, 36))
-		bc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		bc.pressed.connect(func(): _ver_carta = not _ver_carta; _mostrar(id))
-		_det.add_child(bc)
+		acoes.add_child(bc)
+	if not Game.membro(id).is_empty() and id != Game.inicial_id and not so_ficha:
+		var bl := UIKit.botao("Liberar", 15, Vector2(140, 36))
+		bl.name = "Liberar"
+		bl.pressed.connect(_liberar.bind(id))
+		acoes.add_child(bl)
 	for k in _botoes:
 		var sel: bool = k == id
 		var cor: Color = GameData.elemento(GameData.faun(k)["elemento"])["cor"]
@@ -437,7 +513,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _desenhar_icone_item(c: Control, chave: String) -> void:
 	var m := c.custom_minimum_size / 2.0
 	match chave:
-		"fruta":
+		"frutinha":
 			c.draw_circle(m + Vector2(0, 6), 30, Color("e8453c"))
 			c.draw_circle(m + Vector2(-10, -4), 8, Color(1, 1, 1, 0.35))
 			c.draw_line(m + Vector2(0, -22), m + Vector2(4, -36), Color("6b3e1f"), 4)
@@ -450,3 +526,24 @@ func _desenhar_icone_item(c: Control, chave: String) -> void:
 			c.draw_circle(m + Vector2(9, -30), 8, UIKit.DOURADO)
 		_:
 			c.draw_circle(m, 32, Color("2f4a72"))
+
+
+## A Faunpedia devolve o Faun à natureza (pede confirmação com um 2º toque).
+var _confirmar_liberar := ""
+
+
+func _liberar(id: String) -> void:
+	if _confirmar_liberar != id:
+		_confirmar_liberar = id
+		var b: Button = _det.find_child("Liberar", true, false)
+		if b:
+			b.text = "Confirmar?"
+			b.modulate = Color(1.4, 0.8, 0.8)
+		return
+	_confirmar_liberar = ""
+	if Game.liberar(id):
+		for ch in _lista.get_children():
+			ch.queue_free()
+		_botoes.clear()
+		_montar_lista()
+		_mostrar(Game.inicial_id)

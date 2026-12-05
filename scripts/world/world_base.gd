@@ -27,6 +27,8 @@ var _obj_label: Label
 var _hud: CanvasLayer
 var debug_area := false
 var toque: TouchControls
+var captura    # CapturaMapa (mapa aberto)
+var itens_mapa # ItensMapa (mapa aberto)
 var projetar: Callable   # mundo 2,5D: ponto do mundo → tela
 var batalha: BatalhaCampo        # luta no mapa em andamento (ou null)
 var selvagens: SelvagensMapa     # Fauns selvagens andando pelos biomas
@@ -390,3 +392,11 @@ func trocar_forma_parceiro(forma: String) -> void:
 
 func aviso(txt: String) -> void:
 	DialogueBox.falar([{"quem": "narrador", "texto": txt}])
+
+
+## Usa uma ferramenta de exploração vinda da Mochila.
+func usar_item(item: String) -> void:
+	if itens_mapa:
+		itens_mapa.usar(item)
+	else:
+		aviso("Use isso no mapa aberto.")

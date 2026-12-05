@@ -214,12 +214,25 @@ func _tocar(i: int) -> void:
 	w.atualizar_missoes()
 
 
-func _desafiar() -> void:
+func id_chefe() -> String:
+	return "chefe_" + bid
+
+
+func nivel_chefe() -> int:
 	var lv := 1
 	for e in Game.equipe:
 		lv = maxi(lv, int(e["nivel"]))
-	lv += int(GameData.cfg("demo", {}).get("chefe", {}).get("niveis_acima", 2))
-	var d := {"id": dados_chefe["base"], "nivel": lv, "bioma": bid, "chefe": true, "nome_chefe": dados_chefe["nome"],
+	return lv + int(GameData.cfg("demo", {}).get("chefe", {}).get("niveis_acima", 2))
+
+
+## Pode receber uma Cartinha no mapa (selo aberto, ainda não vencido).
+func alvo_de_carta() -> bool:
+	return chefe_ator != null and is_instance_valid(chefe_ator) and not barreira and not Game.missoes.get("chefe", false)
+
+
+func _desafiar() -> void:
+	var lv := nivel_chefe()
+	var d := {"id": id_chefe(), "nivel": lv, "bioma": bid, "chefe": true, "nome_chefe": dados_chefe["nome"],
 		"pers": "hostil", "vinculo": 0.0}
 	await DialogueBox.falar([{"quem": "narrador", "texto": "%s ruge! Na luta contra o chefe, seus Fauns entram um de cada vez: se um cair, escolha o próximo." % dados_chefe["nome"]}]).terminou
 	var lim := Time.get_ticks_msec() + 3000

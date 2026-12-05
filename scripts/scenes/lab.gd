@@ -162,6 +162,7 @@ func _destino_escolhido(bid: String) -> void:
 	var nome: String = Game.nome_inicial()
 	var d := DialogueBox.falar([{"quem": "felps", "texto": "Quando achar um Faun, observe antes de se aproximar. Se ele topar o desafio, conte com %s. Depois da batalha, dê ao selvagem a chance de vir com vocês." % nome}])
 	await d.terminou
+	await entregar_cartinhas()
 	if Game.mundo_aberto():
 		var d2 := DialogueBox.falar([{"quem": "felps", "texto": "Marquei %s no seu mapa. Saindo do laboratório você estará na Cidade Central, bem no meio do mundo. Siga as estradas: cada uma leva a um bioma." % GameData.bioma(bid)["nome"]}])
 		await d2.terminou
@@ -180,3 +181,21 @@ func _process(_dt: float) -> void:
 		for id in iniciais:
 			var a: Actor = iniciais[id]
 			a.olhar(jogador.position.x - a.position.x)
+
+
+## Dr. Felps entrega a Pasta de Cartinhas e as 10 Cartinhas Faun iniciais (composição em config → itens_regras).
+func entregar_cartinhas() -> void:
+	var ini: Dictionary = Game.regra("cartas_iniciais", {})
+	Game.dar_item("pasta", 1)
+	Game.dar_item("faunpedia", 1)
+	var partes: Array = []
+	var total := 0
+	for k in ini:
+		Game.dar_item(k, int(ini[k]))
+		total += int(ini[k])
+		partes.append("%d %s" % [int(ini[k]), Game.nome_item(k).trim_prefix("Cartinha Faun ").to_lower() + ("s" if int(ini[k]) > 1 else "")])
+	var d := DialogueBox.falar([
+		{"quem": "felps", "texto": "Ia esquecendo! Tome a sua Pasta de Cartinhas e %d Cartinhas Faun: %s." % [total, ", ".join(partes)]},
+		{"quem": "felps", "texto": "Verde captura quando o Faun confia totalmente em você. Vermelha funciona bem depois de vencê-lo. Azul é uma aposta a qualquer hora. E se um dia achar uma Amarela, guarde bem: elas são raríssimas."},
+	])
+	await d.terminou

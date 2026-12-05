@@ -83,47 +83,161 @@
  "encontros_capim": false,
  "mapa_editavel": true,
  "itens": {
-  "joia_suprema": {
-   "nome": "Jóia Suprema",
-   "arte": "res://assets/itens/joia_suprema.png",
-   "_regras": "Liberada após desbloquear todos os biomas; vale para um único Faun na jornada inteira; ascensão Suprema temporária a partir do Adulto ou Sábio, depende do vínculo (valor a definir)."
+  "carta_verde": {
+   "nome": "Cartinha Faun Verde",
+   "arte": "res://assets/itens/carta_verde.png",
+   "tipo": "carta",
+   "quando": "ambos",
+   "descricao": "Captura imediata quando o Faun está com Vínculo máximo.",
+   "chance": 1.0,
+   "condicao": "vinculo_max",
+   "cor": "#4cbf4a"
+  },
+  "carta_vermelha": {
+   "nome": "Cartinha Faun Vermelha",
+   "arte": "res://assets/itens/carta_vermelha.png",
+   "tipo": "carta",
+   "quando": "ambos",
+   "descricao": "80% de chance de captura depois de derrotar o alvo.",
+   "chance": 0.8,
+   "condicao": "derrotado",
+   "cor": "#e8453c"
+  },
+  "carta_azul": {
+   "nome": "Cartinha Faun Azul",
+   "arte": "res://assets/itens/carta_azul.png",
+   "tipo": "carta",
+   "quando": "ambos",
+   "descricao": "50% de chance em qualquer situação: antes, durante ou depois do combate, mesmo sem Vínculo máximo.",
+   "chance": 0.5,
+   "condicao": "qualquer",
+   "cor": "#3fa9f5"
+  },
+  "carta_amarela": {
+   "nome": "Cartinha Faun Amarela",
+   "arte": "res://assets/itens/carta_amarela.png",
+   "tipo": "carta",
+   "quando": "ambos",
+   "descricao": "100% de chance de captura. A mais rara: só 4 em toda a campanha.",
+   "chance": 1.0,
+   "condicao": "qualquer",
+   "cor": "#f2c230"
+  },
+  "frutinha": {
+   "nome": "Frutinha",
+   "arte": "res://assets/itens/frutinha.png",
+   "tipo": "consumivel",
+   "quando": "exploracao",
+   "descricao": "Ofereça a um Faun selvagem para aumentar o Vínculo."
   },
   "petisco": {
-   "nome": "Petisco",
+   "nome": "Petisco Favorito",
    "arte": "res://assets/itens/petisco.png",
-   "_arte": "Saquinho de petiscos dos Faunos (pasta Itens do Drive)"
-  },
-  "fruta": {
-   "nome": "Fruta",
-   "arte": "",
-   "_arte": "sem arte ainda: ícone desenhado"
+   "tipo": "consumivel",
+   "quando": "exploracao",
+   "descricao": "Depois de uma interação positiva, ofereça para aumentar ainda mais o Vínculo."
   },
   "presente": {
    "nome": "Presente",
    "arte": "",
-   "_arte": "sem arte ainda: ícone desenhado"
+   "tipo": "consumivel",
+   "quando": "exploracao",
+   "descricao": "Ofereça a um Faun selvagem: aumenta muito o Vínculo."
   },
-  "carta": {
-   "nome": "Carta em branco",
-   "arte": "res://assets/cartas/verso.png"
+  "brinquedo": {
+   "nome": "Brinquedo Faun",
+   "arte": "res://assets/itens/brinquedo.png",
+   "tipo": "ferramenta",
+   "quando": "exploracao",
+   "descricao": "Brinque com um Faun receptivo: ele fica calmo e ganha Vínculo. Cada Faun precisa de um intervalo entre brincadeiras."
+  },
+  "kit": {
+   "nome": "Kit de Cuidados",
+   "arte": "res://assets/itens/kit.png",
+   "tipo": "consumivel",
+   "quando": "batalha",
+   "descricao": "Cura o Faun ativo e remove uma condição negativa. Use logo após uma esquiva."
+  },
+  "maleta": {
+   "nome": "Maleta de Campo do Dr. Felps",
+   "arte": "res://assets/itens/maleta.png",
+   "tipo": "ferramenta",
+   "quando": "batalha",
+   "descricao": "Três suprimentos: cada uso cura um pouco OU remove uma condição negativa. O laboratório reabastece."
+  },
+  "fragmento": {
+   "nome": "Fragmento Energizado",
+   "arte": "res://assets/itens/fragmento.png",
+   "tipo": "consumivel",
+   "quando": "batalha",
+   "descricao": "Adianta parte da recarga da habilidade que está carregando há mais tempo."
+  },
+  "protetor": {
+   "nome": "Protetor de Cristal",
+   "arte": "res://assets/itens/protetor.png",
+   "tipo": "equipamento",
+   "quando": "batalha",
+   "descricao": "Equipamento: amortece o próximo golpe que atingir o Faun e depois recarrega."
+  },
+  "capa": {
+   "nome": "Capa de Bioma",
+   "arte": "res://assets/itens/capa.png",
+   "tipo": "equipamento",
+   "quando": "batalha",
+   "descricao": "Equipamento: na batalha, o Faun recebe os efeitos do bioma atual, mesmo sendo de outro elemento."
+  },
+  "binoculos": {
+   "nome": "Binóculos de Campo",
+   "arte": "res://assets/itens/binoculos.png",
+   "tipo": "ferramenta",
+   "quando": "exploracao",
+   "descricao": "Observe à distância a espécie e o temperamento dos Fauns por perto e marque qual seguir."
+  },
+  "bussola": {
+   "nome": "Bússola de Cristal",
+   "arte": "res://assets/itens/bussola.png",
+   "tipo": "ferramenta",
+   "quando": "exploracao",
+   "descricao": "Aponta para um objetivo: o selo, o chefe, a cidade ou um baú."
+  },
+  "diario": {
+   "nome": "Diário de Jux",
+   "arte": "res://assets/itens/diario.png",
+   "tipo": "ferramenta",
+   "quando": "exploracao",
+   "descricao": "Examine o Faun para descobrir como se aproximar. Seguir a dica aumenta o Vínculo da próxima interação boa."
+  },
+  "pasta": {
+   "nome": "Pasta de Cartinhas",
+   "arte": "res://assets/itens/pasta.png",
+   "tipo": "padrao",
+   "quando": "exploracao",
+   "descricao": "Equipamento padrão: guarda e organiza a coleção de cartas."
+  },
+  "faunpedia": {
+   "nome": "Faunpedia",
+   "arte": "res://assets/itens/faunpedia.png",
+   "tipo": "padrao",
+   "quando": "exploracao",
+   "descricao": "Cataloga Fauns, BOTs e chefes; transforma o Faun capturado em carta e pode liberá-lo."
+  },
+  "joia_suprema": {
+   "nome": "Jóia Suprema",
+   "arte": "res://assets/itens/joia_suprema.png",
+   "_regras": "Liberada após desbloquear todos os biomas; vale para um único Faun na jornada inteira; ascensão Suprema temporária a partir do Adulto ou Sábio, depende do vínculo (valor a definir).",
+   "tipo": "progressao"
   }
  },
  "demo": {
   "_nota": "Valores da demo (decididos por Claude, ajustáveis).",
-  "itens_iniciais": {
-   "petisco": 5,
-   "fruta": 3,
-   "presente": 1,
-   "carta": 5
-  },
   "vinculo_rota_amizade": 100,
   "vinculo_rota_combate": 20,
   "bonus_xp_vinculo_max": 0.5,
   "ganho": {
    "carinho": 10,
    "petisco": 18,
-   "fruta": 25,
-   "presente": 45
+   "presente": 45,
+   "frutinha": 25
   },
   "personalidades": {
    "tranquilo": {
@@ -201,5 +315,109 @@
    "enigma": "Primeiro a que brilha na noite, depois a que aquece o dia, por fim a que guia o viajante."
   },
   "ajuste_poder": true
+ },
+ "itens_regras": {
+  "_nota": "VALORES PROVISÓRIOS (a validar pelo Gah): composição das 10 cartinhas, preços, loot, alcance, consumo na falha, cura e recarga.",
+  "cartas_iniciais": {
+   "carta_verde": 4,
+   "carta_vermelha": 3,
+   "carta_azul": 3
+  },
+  "outros_iniciais": {
+   "frutinha": 3,
+   "petisco": 3,
+   "presente": 1,
+   "brinquedo": 1,
+   "diario": 1,
+   "binoculos": 1,
+   "bussola": 1,
+   "maleta": 1,
+   "kit": 1
+  },
+  "moedas_iniciais": 30,
+  "amarela_teto_campanha": 4,
+  "consome_na_falha": true,
+  "alcance_lancamento": 420,
+  "kit_cura": 4,
+  "maleta_cargas": 3,
+  "maleta_cura": 3,
+  "fragmento_adianta": 0.6,
+  "protetor_absorve": 3,
+  "protetor_recarga_s": 10.0,
+  "brinquedo_intervalo_s": 45.0,
+  "brinquedo_ganho": 15,
+  "petisco_bonus_apos_positivo": 1.5,
+  "diario_bonus": 1.5,
+  "camera_lenta_menu": 0.25,
+  "moedas_vitoria": {
+   "base": 8,
+   "por_nivel": 2
+  },
+  "loja": {
+   "carta_verde": 25,
+   "carta_vermelha": 20,
+   "carta_azul": 30,
+   "frutinha": 5,
+   "petisco": 6,
+   "presente": 15,
+   "kit": 12,
+   "fragmento": 15,
+   "protetor": 40,
+   "capa": 60
+  },
+  "loot_chefe": {
+   "carta_amarela": 1,
+   "carta_azul": 2,
+   "fragmento": 1,
+   "moedas": 60
+  },
+  "loot_minichefe": {
+   "carta_vermelha": 1,
+   "kit": 1,
+   "moedas": 25
+  },
+  "loot_bau": [
+   {
+    "frutinha": 2,
+    "moedas": 10
+   },
+   {
+    "carta_vermelha": 1,
+    "petisco": 1
+   },
+   {
+    "carta_azul": 1
+   },
+   {
+    "kit": 1,
+    "moedas": 15
+   },
+   {
+    "fragmento": 1,
+    "frutinha": 1
+   },
+   {
+    "protetor": 1
+   },
+   {
+    "capa": 1
+   },
+   {
+    "carta_amarela": 1
+   }
+  ],
+  "baus_por_bioma": 4,
+  "recompensa_missao": {
+   "amizade": {
+    "carta_verde": 2
+   },
+   "captura_combate": {
+    "carta_vermelha": 2
+   },
+   "selo": {
+    "carta_azul": 1,
+    "moedas": 20
+   }
+  }
  }
 }

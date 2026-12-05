@@ -122,13 +122,20 @@ func _rodar() -> void:
 	await foto("04_luta_tutorial")
 	await _lutar(w, true)
 	ok(w.batalha != null and w.batalha._h.has("convite"), "vitória mostra a carta")
-	var cartas := int(Game.itens["carta"])
-	w.batalha._convidar()
-	await esperar(3.2)
+	var cartas := Game.total_cartas()
+	ok(cartas == 10, "Dr. Felps entregou 10 Cartinhas Faun (%d)" % cartas)
+	var bt0 = w.batalha
+	for tent in 4:
+		if Game.missoes.get("captura_combate", false) or not is_instance_valid(bt0):
+			break
+		bt0._convidar("carta_vermelha")
+		await esperar(3.2)
+		if bt0 and is_instance_valid(bt0) and not bt0._fim:
+			print("  vermelha falhou, tenta de novo")
 	await foto("06_carta_combate")
 	await _fechar_carta(w)
 	ok(Game.missoes.get("captura_combate", false), "captura pela rota do combate")
-	ok(int(Game.itens["carta"]) == cartas - 1, "carta gasta")
+	ok(Game.total_cartas() < cartas, "Cartinha Vermelha gasta")
 	var mc: Dictionary = Game.equipe[-1]
 	ok(float(mc["vinculo"]) < 50.0 and mc["rota"] == "combate", "rota do combate começa com vínculo menor (%d)" % int(mc["vinculo"]))
 	await esperar(0.5)
@@ -146,17 +153,18 @@ func _rodar() -> void:
 	var menu = _menu(w)
 	ok(menu != null, "menu de aproximação abriu")
 	if menu:
-		menu._acao("carta")
+		menu._acao("carta_verde")
 		await esperar(0.3)
 		await foto("07_carta_sem_vinculo")
-		for k in ["carinho", "petisco", "petisco", "fruta", "presente", "petisco", "fruta"]:
+		ok(is_instance_valid(menu) and Game.qtd("carta_verde") == 4, "Verde sem vínculo máximo não captura e volta para a pasta")
+		for k in ["carinho", "petisco", "frutinha", "frutinha", "presente", "petisco", "frutinha", "brinquedo"]:
 			if st["vinculo"] >= 100.0:
 				break
 			menu._acao(k)
 			await esperar(0.35)
 		await foto("08_vinculo_maximo")
 		ok(st["vinculo"] >= 100.0, "vínculo máximo com carinho/petiscos/frutas/presente (%d)" % int(st["vinculo"]))
-		menu._acao("carta")
+		menu._acao("carta_verde")
 		await esperar(3.2)
 		await foto("09_carta_amizade")
 		await _fechar_carta(w)
@@ -222,6 +230,23 @@ func _rodar() -> void:
 	bt.selvagem.f.vida = mini(bt.selvagem.f.vida, 4)  # encurta a luta no teste
 	await _lutar(w, false)
 	await esperar(1.0)
+	# chefe derrotado: lança uma Amarela (100%) e a Faunpedia guarda o chefe como carta
+	var lim2 := Time.get_ticks_msec() + 8000
+	while is_instance_valid(bt) and not bt._h.has("convite") and Time.get_ticks_msec() < lim2:
+		await esperar(0.2)
+	ok(is_instance_valid(bt) and bt._h.has("convite"), "vitória contra o chefe oferece a Cartinha")
+	var am0 := Game.amarelas_obtidas
+	Game.dar_item("carta_amarela", 1)
+	if is_instance_valid(bt):
+		bt._convidar("carta_amarela")
+	await esperar(3.0)
+	await foto("14b_chefe_carta")
+	var bc = get_tree().root.find_child("ContinuarCaptura", true, false)
+	if bc:
+		bc.emit_signal("pressed")
+	await esperar(1.0)
+	ok(not Game.membro("chefe_" + bio).is_empty(), "chefe capturado com a Amarela vira carta na Pasta")
+	ok(Game.amarelas_obtidas == am0 + 1, "Amarela conta no teto da campanha")
 	await passar_dialogos(10.0)
 	await esperar_cena("end_screen", 15.0)
 	ok(Game.missoes.get("chefe", false), "chefe derrotado")

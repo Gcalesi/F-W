@@ -106,6 +106,14 @@ func _ready() -> void:
 		chefe.name = "ChefeBioma"
 		add_child(chefe)
 		chefe.setup(self)
+	captura = CapturaMapa.new()
+	captura.name = "CapturaMapa"
+	captura.w = self
+	add_child(captura)
+	itens_mapa = ItensMapa.new()
+	itens_mapa.name = "ItensMapa"
+	add_child(itens_mapa)
+	itens_mapa.setup(self)
 	set_meta("tempo_carga", Time.get_ticks_msec() - _t0)
 	print("CARGA total ms=", Time.get_ticks_msec() - _t0)
 	if "--debug-area" in OS.get_cmdline_user_args():
@@ -1093,10 +1101,20 @@ func _texto_missoes() -> String:
 
 func atualizar_missoes() -> void:
 	_atualizar_objetivo()
+	# recompensas de missão (Cartinhas Faun etc.), uma vez cada
+	var nomes := {"amizade": "Amizade", "captura_combate": "Captura em combate", "selo": "Selo do chefe"}
+	for m in nomes:
+		if Game.missoes.get(m, false):
+			var txt := Game.pagar_missao(m)
+			if txt != "":
+				aviso("Missão concluída: %s! Recompensa: %s." % [nomes[m], txt])
 
 
 func vitoria_chefe() -> void:
 	await get_tree().create_timer(0.5).timeout
+	var loot := Game.receber(Game.regra("loot_chefe", {}))
+	if loot != "":
+		await DialogueBox.falar([{"quem": "narrador", "texto": "Loot do chefe: %s." % loot}]).terminou
 	await DialogueBox.falar([{"quem": "felps", "texto": "Incrível! Você venceu o chefe de %s. Isso prova que está preparado para o próximo bioma!" % GameData.bioma(Game.biomas_liberados[0])["nome"]}]).terminou
 	Game.ir("final")
 

@@ -1,8 +1,8 @@
 class_name MenuAproximacao
 extends CanvasLayer
-## Menu ao se aproximar de um Faun selvagem: carinho, petisco, fruta, presente, lançar carta ou lutar.
-## O ganho de vínculo depende da personalidade (hostis são mais difíceis de agradar e podem atacar).
-## Com vínculo 100, a carta recruta o Faun (rota da amizade).
+## Menu ao se aproximar de um Faun selvagem: carinho, Frutinha, Petisco Favorito, presente, Brinquedo,
+## Diário de Jux, lançar Cartinha Faun ou lutar. O ganho de vínculo depende da personalidade
+## (hostis são mais difíceis de agradar e podem atacar). Cartinhas: regras por cor em Captura.
 
 var w
 var s: Dictionary
@@ -78,8 +78,13 @@ func _ready() -> void:
 	grade.add_theme_constant_override("h_separation", 10)
 	grade.add_theme_constant_override("v_separation", 8)
 	v.add_child(grade)
-	for d in [["carinho", "Carinho"], ["petisco", "Petisco"], ["fruta", "Fruta"], ["presente", "Presente"], ["carta", "Lançar carta"], ["lutar", "Lutar"]]:
-		var b := UIKit.botao(d[1], 18, Vector2(204, 48))
+	for d in [["carinho", "Carinho"], ["frutinha", "Frutinha"], ["petisco", "Petisco"], ["presente", "Presente"], ["brinquedo", "Brinquedo"], ["diario", "Diário de Jux"], ["carta", "Lançar Cartinha"], ["lutar", "Lutar"]]:
+		var b := UIKit.botao(d[1], 17, Vector2(204, 44))
+		var arte: String = GameData.cfg("itens", {}).get(d[0], {}).get("arte", "")
+		if arte != "":
+			b.icon = GameData.tex(arte)
+			b.expand_icon = true
+			b.add_theme_constant_override("icon_max_width", 30)
 		b.pressed.connect(_acao.bind(d[0]))
 		grade.add_child(b)
 		_botoes[d[0]] = b
@@ -106,20 +111,35 @@ func _atualizar() -> void:
 	var vinc: float = s["vinculo"]
 	_barra.size.x = 226.0 * clampf(vinc / 100.0, 0, 1)
 	_txt_vinc.text = "Vínculo %d/100" % int(vinc)
-	for k in ["petisco", "fruta", "presente"]:
-		var n := int(Game.itens.get(k, 0))
-		_botoes[k].text = "%s (%d)" % [k.capitalize(), n]
+	var rot := {"frutinha": "Frutinha", "petisco": "Petisco", "presente": "Presente"}
+	for k in rot:
+		var n := Game.qtd(k)
+		_botoes[k].text = "%s (%d)" % [rot[k], n]
 		_botoes[k].disabled = n <= 0
 	_botoes["carinho"].disabled = s["carinho_cd"] > 0.0
-	var nc := int(Game.itens.get("carta", 0))
-	_botoes["carta"].text = "Lançar carta (%d)" % nc
+	_botoes["brinquedo"].disabled = Game.qtd("brinquedo") <= 0 or _brinquedo_espera() > 0.0
+	_botoes["brinquedo"].text = "Brinquedo" if _brinquedo_espera() <= 0.0 else "Brinquedo %ds" % int(ceil(_brinquedo_espera()))
+	_botoes["diario"].disabled = Game.qtd("diario") <= 0
+	var nc := Game.total_cartas()
+	_botoes["carta"].text = "Lançar Cartinha (%d)" % nc
 	_botoes["carta"].disabled = nc <= 0
 	_botoes["carta"].modulate = Color(1.3, 1.2, 0.7) if vinc >= 100.0 else Color.WHITE
 
 
 func _process(_dt: float) -> void:
 	if is_instance_valid(_botoes.get("carinho")):
-		_botoes["carinho"].disabled = s["carinho_cd"] > 0.0
+		_atualizar()
+
+
+func _brinquedo_espera() -> float:
+	return maxf(0.0, float(s.get("brinquedo_ate", 0.0)) - Time.get_ticks_msec() / 1000.0)
+
+
+## Diário de Jux: a dica de aproximação depende do temperamento do Faun.
+const DICAS := {"hostil": ["presente", "Ele rosna, mas não resiste a um presente. Dê espaço e ofereça um Presente."],
+	"arisco": ["frutinha", "Pegadas leves e espaçadas: ele foge de movimentos bruscos. Uma Frutinha, devagar."],
+	"curioso": ["brinquedo", "Pegadas em círculos: adora investigar coisas novas. Use o Brinquedo."],
+	"tranquilo": ["petisco", "Pegadas calmas perto da comida: depois de um carinho, ofereça o Petisco Favorito."]}
 
 
 func _acao(tipo: String) -> void:
@@ -132,32 +152,54 @@ func _acao(tipo: String) -> void:
 			w.iniciar_batalha(a, s)
 			return
 		"carta":
-			Game.itens["carta"] = int(Game.itens.get("carta", 0)) - 1
-			if s["vinculo"] >= 100.0:
-				_recrutar()
-			else:
-				_msg.text = "[color=#ffb3dc]A carta brilha, mas %s não aceita. Falta vínculo (%d/100).\nVença-o em combate para capturar, ou continue criando laços.[/color]" % [GameData.faun(s["id"])["nome"], int(s["vinculo"])]
-			_atualizar()
+			var sel := SeletorItens.abrir(self, "Lançar qual Cartinha?", Captura.opcoes(float(s["vinculo"]), false))
+			var esc: String = await sel.escolhido
+			if esc != "":
+				_lancar(esc)
 			return
-	if tipo != "carinho":
-		Game.itens[tipo] = int(Game.itens.get(tipo, 0)) - 1
+		"carta_verde", "carta_vermelha", "carta_azul", "carta_amarela":
+			_lancar(tipo)
+			return
+		"diario":
+			var dc: Array = DICAS.get(s["pers"], DICAS["tranquilo"])
+			s["dica_item"] = dc[0]
+			_msg.text = "[color=#ffe27a]Diário de Jux:[/color] %s\n[color=#9fe39b]Seguir a dica aumenta o vínculo da próxima interação.[/color]" % dc[1]
+			return
+	if tipo in ["frutinha", "petisco", "presente"]:
+		if not Game.gastar_item(tipo):
+			return
+	elif tipo == "brinquedo":
+		if Game.qtd("brinquedo") <= 0 or _brinquedo_espera() > 0.0:
+			return
+		s["brinquedo_ate"] = Time.get_ticks_msec() / 1000.0 + float(Game.regra("brinquedo_intervalo_s", 45.0))
+		s["calmo"] = maxf(float(s.get("calmo", 0.0)), 10.0)
 	else:
 		s["carinho_cd"] = 2.5
-	# hostis (e às vezes ariscos) podem se irritar e atacar
+	# hostis (e às vezes ariscos) podem se irritar e atacar (brincando, ele fica calmo)
 	var irrita: float = float(inf["irrita"]) * (1.0 - float(s["vinculo"]) / 120.0)
-	if _rng.randf() < irrita:
+	if tipo != "brinquedo" and _rng.randf() < irrita:
 		_msg.text = "[color=#ff7a6a]%s se irritou e ataca![/color]" % GameData.faun(s["id"])["nome"]
 		a.pular()
 		await get_tree().create_timer(0.8).timeout
 		_fechar()
 		w.iniciar_batalha(a, s)
 		return
-	var ganho := float(dcfg.get("ganho", {}).get(tipo, 10)) * float(inf["mult"])
+	var base_g := float(Game.regra("brinquedo_ganho", 15)) if tipo == "brinquedo" else float(dcfg.get("ganho", {}).get(tipo, 10))
+	var ganho := base_g * float(inf["mult"])
+	var extra := ""
+	if tipo == "petisco" and s.get("positivo", false):
+		ganho *= float(Game.regra("petisco_bonus_apos_positivo", 1.5))
+		extra = " (favorito depois do carinho!)"
+	if s.get("dica_item", "") == tipo:
+		ganho *= float(Game.regra("diario_bonus", 1.5))
+		s["dica_item"] = ""
+		extra += " (dica do Diário!)"
+	s["positivo"] = true
 	s["vinculo"] = minf(100.0, s["vinculo"] + ganho)
 	a.pular()
-	var frases := {"carinho": "Você faz carinho.", "petisco": "Ele aceita o petisco.", "fruta": "Ele adora a fruta!", "presente": "O presente o deixa radiante!"}
-	_msg.text = "%s [color=#ffb3dc]Vínculo +%d[/color]%s" % [frases[tipo], int(ganho),
-		"\n[color=#ffe27a]Vínculo máximo! Lance a carta para recrutá-lo.[/color]" if s["vinculo"] >= 100.0 else ""]
+	var frases := {"carinho": "Você faz carinho.", "petisco": "Ele aceita o Petisco Favorito.", "frutinha": "Ele adora a Frutinha!", "presente": "O presente o deixa radiante!", "brinquedo": "Vocês brincam com a argola de cristal; ele fica calmo."}
+	_msg.text = "%s%s [color=#ffb3dc]Vínculo +%d[/color]%s" % [frases[tipo], extra, int(ganho),
+		"\n[color=#ffe27a]Vínculo máximo! Lance a Cartinha Verde para recrutá-lo.[/color]" if s["vinculo"] >= 100.0 else ""]
 	_coracao(a)
 	_atualizar()
 
@@ -175,28 +217,28 @@ func _coracao(a: Actor) -> void:
 	tw.tween_callback(l.queue_free)
 
 
-func _recrutar() -> void:
-	var id: String = s["id"]
-	var nome: String = GameData.faun(id)["nome"]
-	Game.bioma_id = s["bioma"]
-	Game.selvagem_nivel = int(s["nivel"])
-	var primeira := not Game.missao_concluida
-	var novo := Game.capturar(id, "vinculo")
+## Lança a Cartinha no Faun (à queima-roupa). O resultado segue as regras da cor (Captura).
+func _lancar(item: String) -> void:
+	if Game.qtd(item) <= 0:
+		return
+	var av := Captura.avaliar(item, float(s["vinculo"]), false)
+	if not av["pode"]:
+		_msg.text = "[color=#ffb3dc]%s A carta voltou para a pasta.[/color]" % av["motivo"]
+		return
+	var alvo := {"tipo": "selvagem", "s": s, "a": s["a"]}
 	visible = false
-	await CartaCaptura.revelar(self, id, nome, novo, GameData.bioma(s["bioma"]).get("nome", ""))
-	if novo:
-		Game.missoes["amizade"] = true
-	w.selvagens.remover(s["a"])
-	_fechar()
-	if novo:
-		w.aviso("%s veio por amizade, com vínculo máximo: ganha +%d%% de XP nas lutas." % [nome, int(Progressao.bonus_xp_vinculo(100.0) * 100)])
-	else:
-		w.aviso("Você já tem um %s na equipe." % nome)
-	w.atualizar_missoes()
+	Game.fechar_modal()
+	_fechado = true
+	s["parado"] = false
+	await w.captura.lancar(item, alvo)
+	queue_free()
+
+
+var _fechado := false
 
 
 func _fechar() -> void:
-	if is_queued_for_deletion():
+	if is_queued_for_deletion() or _fechado:
 		return
 	s["parado"] = false
 	Game.fechar_modal()

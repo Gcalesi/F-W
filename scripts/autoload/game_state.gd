@@ -36,7 +36,15 @@ var zona_atual := ""           # "cidade", id do bioma ou "mar"
 var mundo_gen: WorldGen        # mundo gerado (cache entre cenas)
 var rng := RandomNumberGenerator.new()
 # ---------- demo: vínculo, itens, missões do bioma ----------
-var itens := {}                 # petisco, fruta, presente, carta
+var itens := {}                 # chave do item (config.itens) -> quantidade
+var moedas := 0
+var amarelas_obtidas := 0       # teto de Cartinhas Amarelas na campanha inteira
+var equipamentos := {}          # item de equipamento -> id do Faun que o veste
+var maleta_cargas := 0
+var baus_abertos: Array = []    # chaves dos baús já abertos
+var missoes_pagas: Array = []   # missões que já deram recompensa
+var pasta_ordem := "chegada"    # chegada, nome, elemento, nivel
+var liberados: Array = []       # ids que o jogador liberou pela Faunpedia
 var missoes := {}               # amizade, captura_combate, selo, chefe -> bool
 var selo_ordem: Array = []      # pedestais ativados (puzzle)
 var lutas := 0                  # quantas lutas no mapa (a 1ª ensina)
@@ -72,6 +80,10 @@ func _ready() -> void:
 		add_child(load("res://tools/congelar_mapa.gd").new())
 	if "--mundo-previa" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/mundo_previa.gd").new())
+	if "--itens-fotos" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/itens_fotos.gd").new())
+	if "--itens-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/itens_teste.gd").new())
 	if "--demo-teste" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/demo_test.gd").new())
 	if "--autoteste" in OS.get_cmdline_user_args():
@@ -100,7 +112,19 @@ func nova_aventura() -> void:
 	biomas_liberados = []
 	zona_atual = ""
 	_modais = 0
-	itens = (GameData.cfg("demo", {}).get("itens_iniciais", {"petisco": 5, "fruta": 3, "presente": 1, "carta": 5}) as Dictionary).duplicate()
+	var rg: Dictionary = GameData.cfg("itens_regras", {})
+	itens = {}
+	amarelas_obtidas = 0
+	moedas = int(rg.get("moedas_iniciais", 0))
+	equipamentos = {}
+	baus_abertos = []
+	missoes_pagas = []
+	pasta_ordem = "chegada"
+	liberados = []
+	maleta_cargas = 0
+	for k in (rg.get("outros_iniciais", {}) as Dictionary):
+		dar_item(k, int(rg["outros_iniciais"][k]))
+	maleta_cargas = int(rg.get("maleta_cargas", 3)) if itens.get("maleta", 0) > 0 else 0
 	missoes = {}
 	selo_ordem = []
 	lutas = 0
@@ -246,11 +270,11 @@ func formas_vistas_de(id: String) -> Array:
 ## Registra a captura uma única vez. Retorna false se já estava na equipe.
 ## Recruta o Faun. rota "vinculo": vínculo máximo (carta lançada com 100); rota "combate": vínculo menor.
 ## O nível (a força) é o mesmo nas duas rotas.
-func capturar(id: String, rota: String = "combate") -> bool:
+func capturar(id: String, rota: String = "combate", vinculo_atual: float = 0.0) -> bool:
 	if _na_equipe(id):
 		return false
 	var dcfg: Dictionary = GameData.cfg("demo", {})
-	var vinc := float(dcfg.get("vinculo_rota_amizade", 100)) if rota == "vinculo" else float(dcfg.get("vinculo_rota_combate", 20))
+	var vinc := float(dcfg.get("vinculo_rota_amizade", 100)) if rota == "vinculo" else maxf(float(dcfg.get("vinculo_rota_combate", 20)), vinculo_atual)
 	equipe.append({"id": id, "papel": "Equipe" if missao_concluida else "Primeira captura", "bioma": bioma_id, "nivel": selvagem_nivel, "xp": 0.0, "vinculo": vinc, "rota": rota})
 	faunpedia[id] = {"status": "Capturado", "bioma": bioma_id}
 	ver_forma(id, Progressao.forma(selvagem_nivel))
@@ -361,3 +385,98 @@ func abrir_faunpedia(foco: String = "", so_ficha: bool = false, aba: String = "f
 ## Mochila do explorador: abas Pasta (cartas), Itens e Faunpedia.
 func abrir_mochila(aba: String = "pasta") -> Node:
 	return abrir_faunpedia(inicial_id, false, aba)
+
+
+# ---------- itens ----------
+func regra(chave: String, padrao = 0.0):
+	return GameData.cfg("itens_regras", {}).get(chave, padrao)
+
+
+func qtd(item: String) -> int:
+	return int(itens.get(item, 0))
+
+
+func total_cartas() -> int:
+	var n := 0
+	for c in ["carta_verde", "carta_vermelha", "carta_azul", "carta_amarela"]:
+		n += qtd(c)
+	return n
+
+
+## Dá itens ao jogador. Respeita o teto de Cartinhas Amarelas da campanha. Devolve quantos entraram.
+func dar_item(item: String, n: int = 1) -> int:
+	if item == "moedas":
+		moedas += n
+		return n
+	if item == "carta_amarela":
+		var teto := int(regra("amarela_teto_campanha", 4))
+		n = clampi(n, 0, teto - amarelas_obtidas)
+		amarelas_obtidas += n
+	if n <= 0:
+		return 0
+	itens[item] = qtd(item) + n
+	if item == "maleta" and maleta_cargas <= 0:
+		maleta_cargas = int(regra("maleta_cargas", 3))
+	return n
+
+
+func gastar_item(item: String, n: int = 1) -> bool:
+	if qtd(item) < n:
+		return false
+	itens[item] = qtd(item) - n
+	return true
+
+
+## Aplica um pacote de recompensa {item: qtd, "moedas": n}. Devolve texto "2× Frutinha, 10 moedas".
+func receber(pacote: Dictionary) -> String:
+	var partes: Array = []
+	for k in pacote:
+		var got := dar_item(k, int(pacote[k]))
+		if k == "moedas":
+			partes.append("%d moedas" % got)
+		elif got > 0:
+			partes.append("%d× %s" % [got, nome_item(k)])
+		elif k == "carta_amarela":
+			partes.append("(Cartinha Amarela: limite da campanha atingido)")
+	return ", ".join(partes)
+
+
+func nome_item(item: String) -> String:
+	return String(GameData.cfg("itens", {}).get(item, {}).get("nome", item))
+
+
+## Recompensa de missão (uma vez por missão).
+func pagar_missao(m: String) -> String:
+	if missoes_pagas.has(m):
+		return ""
+	var tab: Dictionary = regra("recompensa_missao", {})
+	if not tab.has(m):
+		return ""
+	missoes_pagas.append(m)
+	return receber(tab[m])
+
+
+func equipado_em(item: String) -> String:
+	var id: String = equipamentos.get(item, "")
+	return id if _na_equipe(id) else ""
+
+
+func tem_equipado(fid: String, item: String) -> bool:
+	return equipado_em(item) == fid and qtd(item) > 0
+
+
+## A Faunpedia libera o Faun: volta para a natureza e sai da Pasta.
+func liberar(id: String) -> bool:
+	if id == inicial_id or not _na_equipe(id):
+		return false
+	for i in equipe.size():
+		if equipe[i]["id"] == id:
+			equipe.remove_at(i)
+			break
+	faunpedia[id] = {"status": "Liberado", "bioma": faunpedia.get(id, {}).get("bioma", "")}
+	liberados.append(id)
+	for k in equipamentos.keys():
+		if equipamentos[k] == id:
+			equipamentos.erase(k)
+	equipe_mudou.emit()
+	return true
