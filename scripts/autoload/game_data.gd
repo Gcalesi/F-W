@@ -71,6 +71,16 @@ func altura_faun(id: String, base: float, estagio: String = "", max_alt: float =
 	return minf(base * float(f.get("porte", 1.0)) * esc, max_alt)
 
 
+## Arte da forma Suprema. Se o Faun tiver mais de uma (ex.: Hanabum), sorteia com chances iguais.
+func arte_suprema(id: String, rng: RandomNumberGenerator = null) -> String:
+	var lista: Array = faun(id).get("supremo_artes", [])
+	if lista.is_empty():
+		return ""
+	if rng == null:
+		return lista[randi() % lista.size()]
+	return lista[rng.randi_range(0, lista.size() - 1)]
+
+
 ## A ilustração (da espécie ou do estágio) está virada para a esquerda?
 func olha_esquerda(id: String, estagio: String = "") -> bool:
 	var f: Dictionary = faun(id)

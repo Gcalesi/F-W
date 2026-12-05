@@ -172,7 +172,11 @@
         "arte": "res://assets/fauns/progressao/forjagro_sabio.png",
         "olha": "frente"
       }
-    ]
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/forjagro_supremo.png"
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/forjagro_temporal.png"
   },
   "ponchetos": {
     "nome": "Ponchetos",
@@ -264,7 +268,8 @@
         "arte": "res://assets/fauns/progressao/ponchetos_sabio.png",
         "olha": "frente"
       }
-    ]
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/ponchetos_temporal.png"
   },
   "cotilim": {
     "nome": "Cotilim",
@@ -440,7 +445,8 @@
         "arte": "res://assets/fauns/progressao/bullmor_adulto.png",
         "olha": "esquerda"
       }
-    ]
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/bullmor_temporal.png"
   },
   "hanabum": {
     "nome": "Hanabum",
@@ -530,7 +536,12 @@
         "arte": "res://assets/fauns/progressao/hanabum_sabio.png",
         "olha": "frente"
       }
-    ]
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/hanabum_supremo.png",
+      "res://assets/fauns/progressao/hanabum_supremo_2.png"
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/hanabum_temporal.png"
   },
   "monolisco": {
     "nome": "Monolisco",
@@ -600,6 +611,9 @@
         "arte": "res://assets/fauns/progressao/viridonte_sabio.png",
         "olha": "esquerda"
       }
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/viridonte_supremo.png"
     ]
   },
   "sinfonix": {
@@ -643,6 +657,9 @@
         "arte": "res://assets/fauns/progressao/sinfonix_sabio.png",
         "olha": "esquerda"
       }
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/sinfonix_supremo.png"
     ]
   },
   "taturocha": {
@@ -723,6 +740,9 @@
         "arte": "res://assets/fauns/progressao/soru_sabio.png",
         "olha": "esquerda"
       }
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/soru_supremo.png"
     ]
   },
   "buterock": {
@@ -891,6 +911,9 @@
         "arte": "res://assets/fauns/progressao/bamburu_sabio.png",
         "olha": "frente"
       }
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/bamburu_supremo.png"
     ]
   },
   "brasata": {
@@ -949,7 +972,11 @@
         "arte": "res://assets/fauns/progressao/brasata_sabio.png",
         "olha": "frente"
       }
-    ]
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/brasata_supremo.png"
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/brasata_temporal.png"
   },
   "carvoque": {
     "nome": "Carvoque",
@@ -1002,7 +1029,11 @@
         "arte": "res://assets/fauns/progressao/carvoque_sabio.png",
         "olha": "frente"
       }
-    ]
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/carvoque_supremo.png"
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/carvoque_temporal.png"
   },
   "pluvim": {
     "nome": "Pluvim",
@@ -1056,7 +1087,11 @@
         "arte": "res://assets/fauns/progressao/pluvim_sabio.png",
         "olha": "esquerda"
       }
-    ]
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/pluvim_supremo.png"
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/pluvim_temporal.png"
   },
   "pearlum": {
     "nome": "Pearlum",
@@ -1109,7 +1144,11 @@
         "arte": "res://assets/fauns/progressao/pearlum_sabio.png",
         "olha": "frente"
       }
-    ]
+    ],
+    "supremo_artes": [
+      "res://assets/fauns/progressao/pearlum_supremo.png"
+    ],
+    "temporal_arte": "res://assets/fauns/progressao/pearlum_temporal.png"
   },
   "ecolito": {
     "nome": "Ecolito",
