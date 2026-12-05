@@ -30,6 +30,9 @@ var hud: CanvasLayer
 var _h := {}              # elementos do HUD
 var _flutuantes: Array = []
 var mira_mouse := false   # no PC, o mouse aponta a direção dos golpes do Faun
+var mira_toque := Vector2.ZERO  # celular: direção escolhida arrastando o botão do golpe
+var mirando := {}         # celular: golpe sendo mirado agora {tipo, i, dir}
+var hud_toque: HudToqueBatalha
 var chefe := false        # luta de chefe: a equipe entra em sequência
 var tutorial := false     # 1ª luta: ensina a esquiva e o bônus de bioma
 var _tut_esquiva_feita := false
@@ -303,6 +306,8 @@ func _controle_jogador(dt: float) -> void:
 			var para := selvagem.a.position - k.a.position
 			if mira_mouse:
 				k.olhar = dir_mouse()
+			elif not mirando.is_empty() and mirando.get("dir", Vector2.ZERO) != Vector2.ZERO:
+				k.olhar = mirando["dir"]
 			elif para.length() > 1.0:
 				k.olhar = k.olhar.slerp(para.normalized(), clampf(dt * 6.0, 0, 1))
 	else:
@@ -338,6 +343,44 @@ func _input(e: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## Golpe ligado a um botão (para nome, tipo e alcance da mira no celular).
+func golpe_do_botao(tipo: String, i: int = 0) -> Dictionary:
+	match tipo:
+		"basico":
+			return BattleEngine.ATAQUE_BASICO
+		"hab":
+			var habs := aliado.f.habilidades()
+			return habs[i] if i < habs.size() else {}
+		"especial":
+			return aliado.f.especial()
+	return {}
+
+
+func chave_do_botao(tipo: String, i: int = 0) -> String:
+	return "basico" if tipo == "basico" else ("hab_%d" % i if tipo == "hab" else "especial")
+
+
+## Celular: arrasto na tela (a partir do botão) → direção no mundo, vista da câmera.
+func dir_da_tela(d: Vector2) -> Vector2:
+	if d.length() < 1.0:
+		return Vector2.ZERO
+	if w.m3d and w.projetar.is_valid():
+		var o: Vector2 = aliado.a.position
+		var h: float = w.m3d._altura_px(o)
+		var fs: Vector2 = w.projetar.call(o, 0.0)
+		var m: Vector2 = w.m3d.tela_para_mundo(fs + d.normalized() * 140.0, h)
+		if m != Vector2.INF and (m - o).length() > 1.0:
+			return (m - o).normalized()
+	return d.normalized()
+
+
+## Celular: lança o golpe na direção mirada (Vector2.ZERO = mira automática no oponente).
+func acao_mirada(tipo: String, i: int, dir: Vector2) -> void:
+	mira_toque = dir
+	acao(tipo, i)
+	mira_toque = Vector2.ZERO
 
 
 ## Comando vindo do teclado ou dos botões da tela.
@@ -447,6 +490,8 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 	var para := alvo.a.position - k.a.position
 	if k.lado == "aliado" and mira_mouse:
 		k.olhar = dir_mouse()   # o golpe vai para onde o mouse aponta
+	elif k.lado == "aliado" and mira_toque != Vector2.ZERO:
+		k.olhar = mira_toque    # o golpe vai para onde o dedo arrastou
 	elif para.length() < 450.0 and para.length() > 1.0:
 		k.olhar = para.normalized()   # mira suave no oponente
 	k.estado = "preparo"
@@ -459,7 +504,7 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 		if tutorial and not _tut_esquiva_feita:
 			_tut_pausa = true
 			Engine.time_scale = 0.3
-			_dica("ESQUIVE AGORA! %s" % ("Clique direito ou Espaço" if mira_mouse else ("Botão Esquivar" if Game.toque() else "Espaço ou K")), 30.0, Color("ff8d8d"))
+			_dica("ESQUIVE AGORA! %s" % ("Clique direito ou Espaço" if mira_mouse else ("Toque em ESQUIVA" if Game.toque() else "Espaço ou K")), 30.0, Color("ff8d8d"))
 	else:
 		k.t = float(c("preparo_aliado_s", 0.12))
 	_mensagem_golpe(k, g, esp)
@@ -740,21 +785,23 @@ func _aviso(k: Comb) -> void:
 func _desenhar_aviso(n: Node2D, k: Comb, tipo: String) -> void:
 	if not is_instance_valid(k.a):
 		return
-	var cor := Color(1, 0.2, 0.15)
-	var p := k.a.position
-	var alpha := 0.35 + 0.25 * sin(Time.get_ticks_msec() / 60.0)
+	_forma_golpe(n, k.a.position, k.olhar, tipo, Color(1, 0.2, 0.15), 0.35 + 0.25 * sin(Time.get_ticks_msec() / 60.0))
+
+
+## Desenha no chão a área que um golpe atinge (aviso do inimigo ou mira do celular).
+func _forma_golpe(n: Node2D, p: Vector2, olhar: Vector2, tipo: String, cor: Color, alpha: float) -> void:
 	match tipo:
 		"area", "proprio":
 			n.draw_circle(p, _alcance("area"), Color(cor, alpha * 0.55))
 			n.draw_arc(p, _alcance("area"), 0, TAU, 48, Color(cor, 0.9), 4)
 		"investida", "feixe", "projetil":
 			var L := _alcance(tipo)
-			var lado := Vector2(-k.olhar.y, k.olhar.x) * 40.0
-			var fim := p + k.olhar * L
+			var lado := Vector2(-olhar.y, olhar.x) * 40.0
+			var fim := p + olhar * L
 			n.draw_colored_polygon(PackedVector2Array([p + lado, fim + lado, fim - lado, p - lado]), Color(cor, alpha * 0.55))
 			n.draw_polyline(PackedVector2Array([p + lado, fim + lado, fim - lado, p - lado, p + lado]), Color(cor, 0.9), 4)
 		_:
-			var ctr := p + k.olhar * _alcance("corpo") * 0.55
+			var ctr := p + olhar * _alcance("corpo") * 0.55
 			n.draw_circle(ctr, _alcance("corpo") * 0.75, Color(cor, alpha * 0.55))
 			n.draw_arc(ctr, _alcance("corpo") * 0.75, 0, TAU, 32, Color(cor, 0.9), 4)
 
@@ -840,6 +887,8 @@ func _reconstruir_hud_aliado() -> void:
 	var raiz: Control = hud.get_node("Raiz")
 	(_h["aliado"]["painel"] as Control).queue_free()
 	_h["aliado"] = _painel_lutador(raiz, aliado, Vector2(24, 20), true)
+	if hud_toque:
+		hud_toque.queue_redraw()
 	for bd in _h.get("botoes", []):
 		(bd["b"] as Control).get_parent().queue_free()
 		break
@@ -1008,6 +1057,14 @@ func _mostrar_progresso(res: Dictionary) -> void:
 # visuais
 # =====================================================================
 func _desenhar_chao() -> void:
+	# celular: área do golpe que está sendo mirado
+	if not mirando.is_empty() and not _fim and is_instance_valid(aliado.a):
+		var g := golpe_do_botao(mirando["tipo"], mirando["i"])
+		var dm: Vector2 = mirando.get("dir", Vector2.ZERO)
+		if dm == Vector2.ZERO:
+			var para := selvagem.a.position - aliado.a.position
+			dm = para.normalized() if para.length() > 1.0 else aliado.olhar
+		_forma_golpe(_decal, aliado.a.position, dm, _tipo(g), Color(0.35, 0.9, 1.0), 0.32)
 	# mira do mouse: seta no chão saindo do Faun
 	if mira_mouse and not _fim:
 		var o := aliado.a.position
@@ -1225,6 +1282,14 @@ func _barra(pai: Control, cor: Color, alt: int) -> Array:
 
 func _montar_botoes(raiz: Control) -> void:
 	var toque: bool = Game.toque()
+	if toque and hud_toque:
+		hud_toque.reconstruir()
+		return
+	if toque:
+		hud_toque = HudToqueBatalha.new()
+		hud_toque.bt = self
+		raiz.add_child(hud_toque)
+		return
 	var habs := aliado.f.habilidades()
 	var defs := [
 		["Ataque", "basico", 0, "J"],
@@ -1276,6 +1341,8 @@ func _atualizar_hud(dt: float) -> void:
 			var be: ColorRect = h["est"][0]
 			be.size.x = 364.0 * k.est / k.est_max
 		(h["carga"] as Label).text = "Atq %d · Def %d · Carga %d/%d%s" % [k.f.ataque_atual(), k.f.defesa(), k.f.carga, k.f.carga_max, "  · ESPECIAL PRONTO" if k.f.carga >= k.f.carga_max else ""]
+	if hud_toque:
+		hud_toque.queue_redraw()
 	for bd in _h.get("botoes", []):
 		var b: Button = bd["b"]
 		var chave: String = "basico" if bd["tipo"] == "basico" else ("hab_%d" % bd["i"] if bd["tipo"] == "hab" else "especial")

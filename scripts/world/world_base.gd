@@ -335,11 +335,15 @@ func iniciar_batalha(a: Actor, dados: Dictionary) -> void:
 	add_child(batalha)
 	batalha.iniciar(self, a, dados)
 	_hud_mapa(false)
+	if toque:
+		toque.em_batalha = true
 
 
 func fim_batalha() -> void:
 	batalha = null
 	_hud_mapa(true)
+	if toque:
+		toque.em_batalha = false
 
 
 ## Esconde o HUD da exploração (objetivo, aba do bioma, minimapa) durante a luta.

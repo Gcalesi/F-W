@@ -119,6 +119,36 @@ func _rodar() -> void:
 		await esperar(0.3)
 		await foto("luta_01_inicio")
 		var bt = w.batalha
+		if args.has("mira") and bt and bt.hud_toque:
+			# celular: segura a 1ª habilidade, arrasta para mirar, foto, solta
+			await esperar(1.2)
+			var hb: Dictionary = {}
+			for b in bt.hud_toque._botoes:
+				if b["tipo"] == "hab":
+					hb = b
+					break
+			var c0: Vector2 = hb["c"]
+			var ev := InputEventScreenTouch.new()
+			ev.index = 1
+			ev.position = c0
+			ev.pressed = true
+			Input.parse_input_event(ev)
+			for k in 8:
+				var dr := InputEventScreenDrag.new()
+				dr.index = 1
+				dr.position = c0 + Vector2(-12, -9) * (k + 1)
+				dr.relative = Vector2(-12, -9)
+				Input.parse_input_event(dr)
+				await esperar(0.03)
+			await esperar(0.2)
+			await foto("luta_01b_mirando")
+			var up := InputEventScreenTouch.new()
+			up.index = 1
+			up.position = c0 + Vector2(-96, -72)
+			up.pressed = false
+			Input.parse_input_event(up)
+			await esperar(0.25)
+			await foto("luta_01c_lancou")
 		var fotos := 0
 		var t := 0.0
 		while bt != null and is_instance_valid(bt) and bt.ativa and t < float(args.get("tempo", "40")):

@@ -13,6 +13,7 @@ var _joy: Control
 var _btn_e: Button
 var _btn_fp: Button
 var _btn_menu: Button
+var em_batalha := false  # na luta, o lado direito é do HUD de batalha
 
 
 func _ready() -> void:
@@ -68,6 +69,7 @@ func definir_acao(rotulo: String) -> void:
 func _process(_dt: float) -> void:
 	var livre := not Game.bloqueado()
 	visible = livre
+	_btn_e.visible = not em_batalha
 	if not livre and _dedo != -1:
 		_soltar()
 
