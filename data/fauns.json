@@ -73,6 +73,23 @@
           "tipo": "aura"
         }
       }
+    ],
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/piglek_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/piglek_adulto.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/piglek_sabio.png",
+        "olha": "esquerda"
+      }
     ]
   },
   "forjagro": {
@@ -142,6 +159,18 @@
         "vfx": {
           "tipo": "escudo"
         }
+      }
+    ],
+    "estagios": [
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/forjagro_adulto.png",
+        "olha": "frente"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/forjagro_sabio.png",
+        "olha": "frente"
       }
     ]
   },
@@ -218,6 +247,23 @@
           "tipo": "aura"
         }
       }
+    ],
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/ponchetos_jovem.png",
+        "olha": "direita"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/ponchetos_adulto.png",
+        "olha": "frente"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/ponchetos_sabio.png",
+        "olha": "frente"
+      }
     ]
   },
   "cotilim": {
@@ -292,6 +338,18 @@
         "vfx": {
           "tipo": "aura"
         }
+      }
+    ],
+    "estagios": [
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/cotilim_adulto.png",
+        "olha": "direita"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/cotilim_sabio.png",
+        "olha": "esquerda"
       }
     ]
   },
@@ -372,6 +430,11 @@
       }
     ],
     "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/bullmor_jovem.png",
+        "olha": "esquerda"
+      },
       {
         "estagio": "Adulto",
         "arte": "res://assets/fauns/progressao/bullmor_adulto.png",
@@ -461,6 +524,11 @@
         "estagio": "Adulto",
         "arte": "res://assets/fauns/progressao/hanabum_adulto.png",
         "olha": "frente"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/hanabum_sabio.png",
+        "olha": "frente"
       }
     ]
   },
@@ -515,7 +583,24 @@
           "alto": 2
         }
       ]
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/viridonte_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/viridonte_adulto.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/viridonte_sabio.png",
+        "olha": "esquerda"
+      }
+    ]
   },
   "sinfonix": {
     "nome": "Sinfonix",
@@ -541,7 +626,24 @@
           "valor": 1
         }
       ]
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/sinfonix_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/sinfonix_adulto.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/sinfonix_sabio.png",
+        "olha": "esquerda"
+      }
+    ]
   },
   "taturocha": {
     "nome": "Taturocha",
@@ -567,7 +669,19 @@
           "valor": 1
         }
       ]
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/taturocha_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/taturocha_adulto.png",
+        "olha": "esquerda"
+      }
+    ]
   },
   "soru": {
     "nome": "Soru",
@@ -592,7 +706,24 @@
           "valor": 1
         }
       ]
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/soru_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/soru_adulto.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/soru_sabio.png",
+        "olha": "esquerda"
+      }
+    ]
   },
   "buterock": {
     "nome": "Buterock",
@@ -617,7 +748,19 @@
           "t": "def_dado"
         }
       ]
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/buterock_jovem.png",
+        "olha": "frente"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/buterock_adulto.png",
+        "olha": "esquerda"
+      }
+    ]
   },
   "trovandu": {
     "nome": "Trovandu",
@@ -646,7 +789,24 @@
       "vfx": {
         "tipo": "cura"
       }
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/trovandu_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/trovandu_adulto.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/trovandu_sabio.png",
+        "olha": "esquerda"
+      }
+    ]
   },
   "quivolt": {
     "nome": "Quivolt",
@@ -671,7 +831,24 @@
           "t": "restaura_def"
         }
       ]
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/quivolt_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/quivolt_adulto.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/quivolt_sabio.png",
+        "olha": "frente"
+      }
+    ]
   },
   "bamburu": {
     "nome": "Bamburu",
@@ -708,6 +885,11 @@
         "estagio": "Adulto",
         "arte": "res://assets/fauns/progressao/bamburu_adulto.png",
         "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/bamburu_sabio.png",
+        "olha": "frente"
       }
     ]
   },
@@ -761,6 +943,11 @@
         "texto": "Um rugido quente causa ao oponente dano igual ao Ataque de Brasatã.",
         "arte": "res://assets/fauns/progressao/brasata_adulto.png",
         "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/brasata_sabio.png",
+        "olha": "frente"
       }
     ]
   },
@@ -809,6 +996,11 @@
         "texto": "Role 2D6. O maior valor causa dano ao oponente e o menor recupera Vida do próprio Carvoque.",
         "arte": "res://assets/fauns/progressao/carvoque_adulto.png",
         "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/carvoque_sabio.png",
+        "olha": "frente"
       }
     ]
   },
@@ -846,7 +1038,7 @@
         "especial": "Derreter e Fluir",
         "texto": "Em estado de água, absorve o impacto do dano e o converte em +2 de Defesa. No próximo turno, a conversão concede +3 de Defesa (14 → 16 → 19).",
         "arte": "res://assets/fauns/progressao/pluvim_jovem.png",
-        "olha": "direita"
+        "olha": "esquerda"
       },
       {
         "estagio": "Adulto",
@@ -858,6 +1050,11 @@
         "texto": "Durante 1 turno, nenhum golpe atinge Pluvim.",
         "arte": "res://assets/fauns/progressao/pluvim_adulto.png",
         "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/pluvim_sabio.png",
+        "olha": "esquerda"
       }
     ]
   },
@@ -866,7 +1063,7 @@
     "elemento": "agua",
     "estagio": "Bebê",
     "porte": 0.8,
-    "olha": "esquerda",
+    "olha": "frente",
     "vida": 4,
     "ataque": 3,
     "defesa": 6,
@@ -894,7 +1091,7 @@
         "especial": "Emboscada Abre e Fecha",
         "texto": "Causa +2 de dano adicional.",
         "arte": "res://assets/fauns/progressao/pearlum_jovem.png",
-        "olha": "esquerda"
+        "olha": "frente"
       },
       {
         "estagio": "Adulto",
@@ -906,6 +1103,11 @@
         "texto": "Atinge o mesmo oponente duas vezes com seu Ataque.",
         "arte": "res://assets/fauns/progressao/pearlum_adulto.png",
         "olha": "esquerda"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/pearlum_sabio.png",
+        "olha": "frente"
       }
     ]
   },
@@ -937,7 +1139,24 @@
       "vfx": {
         "tipo": "feixe"
       }
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/ecolito_jovem.png",
+        "olha": "frente"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/ecolito_adulto.png",
+        "olha": "frente"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/ecolito_sabio.png",
+        "olha": "frente"
+      }
+    ]
   },
   "nimbaru": {
     "nome": "Nimbaru",
@@ -962,6 +1181,23 @@
           "t": "escudo"
         }
       ]
-    }
+    },
+    "estagios": [
+      {
+        "estagio": "Jovem",
+        "arte": "res://assets/fauns/progressao/nimbaru_jovem.png",
+        "olha": "esquerda"
+      },
+      {
+        "estagio": "Adulto",
+        "arte": "res://assets/fauns/progressao/nimbaru_adulto.png",
+        "olha": "frente"
+      },
+      {
+        "estagio": "Sábio",
+        "arte": "res://assets/fauns/progressao/nimbaru_sabio.png",
+        "olha": "frente"
+      }
+    ]
   }
 }

@@ -36,7 +36,8 @@
  "escala_estagio": {
   "Bebê": 1.0,
   "Jovem": 1.4,
-  "Adulto": 1.8
+  "Adulto": 1.8,
+  "Sábio": 1.8
  },
  "batalha_altura_base": 165,
  "batalha_altura_max": 330,
