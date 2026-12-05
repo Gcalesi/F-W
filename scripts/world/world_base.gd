@@ -151,7 +151,9 @@ func escala_em(y: float) -> float:
 func criar_jogador(pos: Vector2) -> void:
 	var ex: Dictionary = Game.explorador()
 	if ex.get("folha", "") != "" and GameData.tex(ex["folha"]) != null:
-		jogador = Actor.new().setup_folha(GameData.tex(ex["folha"]), altura_jogador * 1.12)
+		jogador = Actor.new().setup_folha(
+			GameData.tex(ex["folha"]), altura_jogador * 1.12, ex.get("folha_oito_direcoes", false)
+		)
 	else:
 		jogador = Actor.new().setup(GameData.tex(ex["arte"]), altura_jogador)
 	jogador.position = pos
@@ -172,7 +174,7 @@ func criar_parceiro(pos: Vector2) -> void:
 	parceiro.name = "Parceiro"
 	parceiro.set_meta("faun_id", Game.inicial_id)
 	mundo.add_child(parceiro)
-	parceiro.definir_prof(escala_em(pos.y))
+	parceiro.definir_prof(escala_em(parceiro.position.y))
 	_rastro.clear()
 
 
@@ -262,7 +264,6 @@ func _interativo_proximo() -> Dictionary:
 
 func _atualizar_prompt() -> void:
 	var sem_ui := Game.camada_ui().get_child_count() == 0
-	_obj_painel.visible = _obj_label.text != "" and sem_ui
 	_tab.visible = _tab_nome.text != "" and sem_ui
 	if Game.bloqueado() or _em_cena or (batalha != null and batalha.ativa):
 		_prompt.visible = false
@@ -279,8 +280,7 @@ func _atualizar_prompt() -> void:
 	_prompt.reset_size()
 	var p: Vector2 = it.get("prompt_pos", it["pos"] + Vector2(0, -90))
 	if projetar.is_valid():
-		p = projetar.call(it["pos"])
-	_prompt.position = p - Vector2(_prompt.size.x / 2.0, 0)
+		_prompt.position = p - Vector2(_prompt.size.x / 2.0, 0)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -337,10 +337,6 @@ func mostrar_debug() -> void:
 	add_child(ln)
 	for b in bloqueios:
 		var c := Polygon2D.new()
-		var pts := PackedVector2Array()
-		for k in 16:
-			pts.append(b["pos"] + Vector2(cos(TAU * k / 16.0), sin(TAU * k / 16.0)) * b["raio"])
-		c.polygon = pts
 		c.color = Color(1, 0, 0, 0.3)
 		add_child(c)
 
