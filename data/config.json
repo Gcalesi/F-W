@@ -201,18 +201,5 @@
    "enigma": "Primeiro a que brilha na noite, depois a que aquece o dia, por fim a que guia o viajante."
   },
   "ajuste_poder": true
- },
- "modelos3d": {
-  "_nota": "Modelos 3D em assets/modelos3d/<id>.glb. altura = altura do corpo no .glb (unidades do arquivo); pes_y = quanto subir o modelo para os pés tocarem o chão; giro_y = correção de frente em graus; anims = apelidos de animação.",
-  "piglek": {
-   "altura": 1.25
-  },
-  "gah": {
-   "altura": 1.0
-  },
-  "bullmor": {
-   "altura": 0.63,
-   "pes_y": 0.315
-  }
  }
 }
