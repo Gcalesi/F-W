@@ -46,6 +46,15 @@ static func atributo(base: int, nivel: int) -> int:
 	return maxi(1, int(round(base * multiplicador(nivel))))
 
 
+## Vínculo vai de 0 a 100. Ele aumenta o XP recebido (e com isso acelera a ascensão).
+const VINCULO_MAX := 100.0
+
+
+static func bonus_xp_vinculo(vinculo: float) -> float:
+	var maxb := float(GameData.cfg("demo", {}).get("bonus_xp_vinculo_max", 0.5))
+	return clampf(vinculo / VINCULO_MAX, 0.0, 1.0) * maxb
+
+
 ## Forma pelo nível: Bebê → Jovem → Adulto → Sábio.
 static func forma(nivel: int) -> String:
 	var asc: Dictionary = cfg("ascensoes")

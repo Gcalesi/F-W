@@ -102,6 +102,10 @@ func _ready() -> void:
 		selvagens.name = "Selvagens"
 		add_child(selvagens)
 		selvagens.setup(self)
+		chefe = ChefeBioma.new()
+		chefe.name = "ChefeBioma"
+		add_child(chefe)
+		chefe.setup(self)
 	set_meta("tempo_carga", Time.get_ticks_msec() - _t0)
 	print("CARGA total ms=", Time.get_ticks_msec() - _t0)
 	if "--debug-area" in OS.get_cmdline_user_args():
@@ -1057,6 +1061,9 @@ func _ler_placa_mundo(bid: String) -> void:
 
 
 func _atualizar_objetivo() -> void:
+	if Game.mundo_aberto() and not Game.biomas_liberados.is_empty() and Game.inicial_id != "":
+		objetivo(_texto_missoes())
+		return
 	var txt := ""
 	if Game.destino != "" and not Game.missao_concluida and Game.zona_atual != Game.destino:
 		txt = "Siga até %s (%s)" % [GameData.bioma(Game.destino)["nome"], _rumo(g.centros[Game.destino])]
@@ -1067,6 +1074,38 @@ func _atualizar_objetivo() -> void:
 	else:
 		txt = "Ande pelo capim e encontre Fauns · equipe: %d" % Game.equipe.size() if Game.missao_concluida else "Ande pelo capim e encontre um Faun selvagem"
 	objetivo(txt)
+
+
+## Missões básicas do bioma inicial (demo) e o caminho até o chefe.
+func _texto_missoes() -> String:
+	var bid: String = Game.biomas_liberados[0]
+	var nome: String = GameData.bioma(bid)["nome"]
+	if Game.zona_atual != bid and not Game.missoes.get("chefe", false):
+		return "Siga até %s (%s)" % [nome, _rumo(g.centros[bid])]
+	var m := Game.missoes
+	var linhas := ["Missões · %s" % nome,
+		("✓ " if m.get("amizade", false) else "• ") + "Crie vínculo e recrute um Faun com a carta",
+		("✓ " if m.get("captura_combate", false) else "• ") + "Vença um Faun e capture-o com a carta",
+		("✓ " if m.get("selo", false) else "• ") + "Desperte o selo do chefe (%s)" % _rumo(Vector2i(chefe.pos_chefe / T)) if chefe else "",
+		("✓ " if m.get("chefe", false) else "• ") + "Derrote o chefe do bioma"]
+	return "\n".join(linhas.filter(func(l): return l != ""))
+
+
+func atualizar_missoes() -> void:
+	_atualizar_objetivo()
+
+
+func vitoria_chefe() -> void:
+	await get_tree().create_timer(0.5).timeout
+	await DialogueBox.falar([{"quem": "felps", "texto": "Incrível! Você venceu o chefe de %s. Isso prova que está preparado para o próximo bioma!" % GameData.bioma(Game.biomas_liberados[0])["nome"]}]).terminou
+	Game.ir("final")
+
+
+func _add_decal_chao(n: Node) -> void:
+	var camada: Node = get_node_or_null("DecalquesChao")
+	if camada == null and m3d and m3d.vp:
+		camada = m3d.vp.get_node_or_null("DecalquesChao")
+	(camada if camada else mundo).add_child(n)
 
 
 func _rumo(alvo: Vector2i) -> String:
@@ -1232,6 +1271,8 @@ func _desenhar_minimapa() -> void:
 
 # ---------------- movimento ----------------
 func livre(p: Vector2) -> bool:
+	if chefe and chefe.bloqueia(p):
+		return false
 	for d in [Vector2(-13, -10), Vector2(13, -10), Vector2(-13, 4), Vector2(13, 4)]:
 		var t := _tile(p + d)
 		if BLOQ.contains(ch(t.x, t.y)):

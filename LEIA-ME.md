@@ -143,3 +143,25 @@ painel FileSystem) e use a aba **2D**. O jogo lê essa cena toda vez que abre (`
 
 Salve com **Ctrl+S** e rode o jogo (F5).
 Para recomeçar do mapa gerado: `godot --path . -- --congelar-mapa forcar` (apaga as edições).
+
+## Jogar a demo (laboratório → primeiro chefe)
+
+1. Abra a pasta no Godot 4.7 e aperte **F5**. No navegador: https://gabrielcamargols.github.io/F-W/
+2. **Nova aventura** → escolha o explorador → no laboratório, fale com o Dr. Felps (licença) → escolha o primeiro Faun na mesa → escolha o bioma no mapa.
+3. No bioma, siga o painel de **Missões**:
+   - **Faun hostil**: ele ataca ao te ver. Na 1ª luta, esquive quando o chão ficar vermelho. Depois de vencer, use **Lançar carta**.
+   - **Faun tranquilo ou curioso**: chegue perto e aperte **E** (Aproximar). Dê carinho, petisco, fruta ou presente até o vínculo chegar a 100 e use **Lançar carta**.
+   - **Selo do chefe**: leia a placa, depois toque nos pedestais ☾ → ☀ → ★. É preciso ter na equipe um Faun nativo do bioma.
+   - **Chefe**: aperte **E** perto dele. Se um Faun cair, escolha o próximo.
+4. **Controles no PC**:
+   - **WASD**: move o Faun.
+   - **Mouse**: mira.
+   - **Clique esquerdo ou J**: ataque.
+   - **1, 2, 3**: habilidades.
+   - **Q**: especial.
+   - **Clique direito ou Espaço**: esquiva.
+   - **X**: foge.
+   - **E**: interage.
+
+   No celular, use o joystick e os botões da tela.
+5. Teste automático do fluxo inteiro: `godot --path . -- --demo-teste inicial=piglek bioma=vale shots=/tmp/demo`

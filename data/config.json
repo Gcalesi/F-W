@@ -88,5 +88,98 @@
    "arte": "res://assets/itens/joia_suprema.png",
    "_regras": "Liberada após desbloquear todos os biomas; vale para um único Faun na jornada inteira; ascensão Suprema temporária a partir do Adulto ou Sábio, depende do vínculo (valor a definir)."
   }
+ },
+ "demo": {
+  "_nota": "Valores da demo (decididos por Claude, ajustáveis).",
+  "itens_iniciais": {
+   "petisco": 5,
+   "fruta": 3,
+   "presente": 1,
+   "carta": 5
+  },
+  "vinculo_rota_amizade": 100,
+  "vinculo_rota_combate": 20,
+  "bonus_xp_vinculo_max": 0.5,
+  "ganho": {
+   "carinho": 10,
+   "petisco": 18,
+   "fruta": 25,
+   "presente": 45
+  },
+  "personalidades": {
+   "tranquilo": {
+    "chance": 0.35,
+    "mult": 1.0,
+    "irrita": 0.0,
+    "nome": "Tranquilo",
+    "cor": "7dff9a"
+   },
+   "curioso": {
+    "chance": 0.25,
+    "mult": 1.3,
+    "irrita": 0.0,
+    "nome": "Curioso",
+    "cor": "8fd0ff"
+   },
+   "arisco": {
+    "chance": 0.2,
+    "mult": 0.6,
+    "irrita": 0.1,
+    "nome": "Arisco",
+    "cor": "ffd27a"
+   },
+   "hostil": {
+    "chance": 0.2,
+    "mult": 0.35,
+    "irrita": 0.35,
+    "nome": "Hostil",
+    "cor": "ff7a6a"
+   }
+  },
+  "chefe": {
+   "niveis_acima": 2,
+   "mult_vida": 3.0
+  },
+  "chefes": {
+   "floresta": {
+    "base": "viridonte",
+    "nome": "Viridonte Supremo",
+    "arte": "res://assets/fauns/progressao/viridonte_supremo.png"
+   },
+   "vale": {
+    "base": "trovandu",
+    "nome": "Tyrex",
+    "arte": "res://assets/chefes/tyrex.png"
+   },
+   "lagoa": {
+    "base": "pearlum",
+    "nome": "Pearlum Temporal",
+    "arte": "res://assets/fauns/progressao/pearlum_temporal.png"
+   },
+   "penhascos": {
+    "base": "sinfonix",
+    "nome": "Sinfonix Supremo",
+    "arte": "res://assets/fauns/progressao/sinfonix_supremo.png"
+   },
+   "caldeira": {
+    "base": "brasata",
+    "nome": "Alebrasa",
+    "arte": "res://assets/chefes/alebrasa.png"
+   },
+   "canion": {
+    "base": "soru",
+    "nome": "Soru Supremo",
+    "arte": "res://assets/fauns/progressao/soru_supremo.png"
+   }
+  },
+  "selo": {
+   "simbolos": [
+    "☾",
+    "☀",
+    "★"
+   ],
+   "enigma": "Primeiro a que brilha na noite, depois a que aquece o dia, por fim a que guia o viajante."
+  },
+  "ajuste_poder": true
  }
 }

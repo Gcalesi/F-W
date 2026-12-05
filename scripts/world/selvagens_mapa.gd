@@ -112,9 +112,26 @@ func _criar(p: Vector2, bid: String) -> void:
 	a.definir_prof(w.escala_em(p.y))
 	a.create_tween().tween_property(a, "modulate:a", 1.0, 0.5)
 	var nivel := Progressao.sortear_nivel(Game.nivel_de(Game.inicial_id), _rng)
-	lista.append({"a": a, "id": id, "nivel": nivel, "bioma": bid,
-		"agressivo": _rng.randf() < float(c("chance_agressivo", 0.5)),
+	var pers := _sortear_personalidade()
+	lista.append({"a": a, "id": id, "nivel": nivel, "bioma": bid, "pers": pers,
+		"agressivo": pers == "hostil", "vinculo": 0.0, "carinho_cd": 0.0,
 		"casa": p, "alvo": p, "espera": _rng.randf_range(0.5, 2.5), "calmo": 0.0})
+
+
+## Personalidade de cada indivíduo: muda a reação ao explorador e a dificuldade de criar vínculo.
+func _sortear_personalidade() -> String:
+	var tab: Dictionary = GameData.cfg("demo", {}).get("personalidades", {})
+	var r := _rng.randf()
+	var soma := 0.0
+	for k in tab:
+		soma += float(tab[k]["chance"])
+		if r <= soma:
+			return k
+	return "tranquilo"
+
+
+static func info_pers(pers: String) -> Dictionary:
+	return GameData.cfg("demo", {}).get("personalidades", {}).get(pers, {"nome": pers, "mult": 1.0, "irrita": 0.0, "cor": "ffffff"})
 
 
 func _limpar_longe() -> void:
@@ -128,6 +145,9 @@ func _limpar_longe() -> void:
 
 
 func remover(a: Actor) -> void:
+	if _rotulos.has(a):
+		_rotulos[a].queue_free()
+		_rotulos.erase(a)
 	for s in lista.duplicate():
 		if s["a"] == a:
 			lista.erase(s)
@@ -158,10 +178,19 @@ func acalmar(a: Actor, segundos: float = 8.0) -> void:
 func _mover(s: Dictionary, dt: float, em_luta: bool) -> void:
 	var a: Actor = s["a"]
 	s["calmo"] = maxf(0.0, s["calmo"] - dt)
+	s["carinho_cd"] = maxf(0.0, s["carinho_cd"] - dt)
+	if s.get("parado", false):
+		a.andando = false
+		return
+	# zona de batalha isolada: quem está fora não entra nem interfere
+	if em_luta and w.batalha.na_zona(a.position, 40.0):
+		var fora: Vector2 = w.batalha.centro + (a.position - w.batalha.centro).normalized() * (w.batalha.raio_zona() + 60.0)
+		s["alvo"] = fora
+		s["espera"] = 1.0
 	var pj: Vector2 = w.jogador.position
 	var dist := a.position.distance_to(pj)
 	var bioma_ok: bool = w._bid(floori(pj.x / T), floori(pj.y / T)) == s["bioma"]
-	var perseguir: bool = s["agressivo"] and s["calmo"] <= 0.0 and not em_luta and bioma_ok \
+	var perseguir: bool = s["agressivo"] and s["vinculo"] < 50.0 and s["calmo"] <= 0.0 and not em_luta and bioma_ok \
 		and dist < float(c("raio_visao_agressivo", 300)) and not Game.bloqueado() and not w._em_cena
 	var vel := float(c("vel_selvagem", 150))
 	if perseguir:
@@ -174,6 +203,13 @@ func _mover(s: Dictionary, dt: float, em_luta: bool) -> void:
 		if dist < 70.0:
 			w.iniciar_batalha(a, s)
 			return
+	elif s["pers"] == "arisco" and dist < 170.0 and not em_luta and s["vinculo"] < 60.0:
+		# arisco: se afasta quando o explorador chega perto demais (a não ser que já confie)
+		s["alvo"] = a.position + (a.position - pj).normalized() * 120.0
+		vel = float(c("vel_selvagem", 150)) * 1.2
+	elif s["pers"] == "curioso" and dist < 260.0 and dist > 90.0 and not em_luta:
+		# curioso: chega perto para ver o explorador
+		s["alvo"] = pj + (a.position - pj).normalized() * 80.0
 	else:
 		if a.has_meta("viu"):
 			a.remove_meta("viu")
@@ -185,6 +221,8 @@ func _mover(s: Dictionary, dt: float, em_luta: bool) -> void:
 				s["espera"] = _rng.randf_range(1.2, 3.5)
 			a.andando = false
 			return
+	if em_luta and w.batalha.na_zona(s["alvo"], 40.0):
+		s["alvo"] = s["casa"] if not w.batalha.na_zona(s["casa"], 40.0) else a.position
 	var d: Vector2 = s["alvo"] - a.position
 	if d.length() < 6.0:
 		a.andando = false
@@ -220,7 +258,69 @@ func _exclamar(a: Actor) -> void:
 var _perto: Dictionary = {}
 
 
+var _rotulos := {}  # Actor -> Control
+
+
+func _atualizar_rotulos() -> void:
+	if w._hud == null:
+		return
+	var pj: Vector2 = w.jogador.position
+	var em_luta: bool = w.batalha != null and w.batalha.ativa
+	for s in lista:
+		var a: Actor = s["a"]
+		if not is_instance_valid(a):
+			continue
+		var mostrar: bool = not em_luta and a.position.distance_to(pj) < 330.0 and not Game.bloqueado()
+		var r: Control = _rotulos.get(a)
+		if mostrar and r == null:
+			r = _novo_rotulo()
+			_rotulos[a] = r
+		if r == null:
+			continue
+		r.visible = mostrar
+		if not mostrar:
+			continue
+		var inf := info_pers(s["pers"])
+		(r.get_node("T") as Label).text = "%s · Nv %d" % [inf["nome"], int(s["nivel"])]
+		(r.get_node("T") as Label).add_theme_color_override("font_color", Color(inf["cor"]))
+		var bar: ColorRect = r.get_node("B/V")
+		bar.size.x = 76.0 * clampf(s["vinculo"] / 100.0, 0, 1)
+		var tela: Vector2 = w.projetar.call(a.position, 1.75) if w.projetar.is_valid() else (w.get_viewport().get_canvas_transform() * (a.position + Vector2(0, -a.altura - 20)))
+		r.position = tela - Vector2(50, 34)
+	for a in _rotulos.keys():
+		if not is_instance_valid(a):
+			_rotulos[a].queue_free()
+			_rotulos.erase(a)
+
+
+func _novo_rotulo() -> Control:
+	var r := Control.new()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := UIKit.label("", 14, Color.WHITE, true)
+	t.name = "T"
+	t.add_theme_constant_override("outline_size", 5)
+	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	t.size = Vector2(100, 18)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	r.add_child(t)
+	var b := ColorRect.new()
+	b.name = "B"
+	b.color = Color(0, 0, 0, 0.6)
+	b.position = Vector2(10, 20)
+	b.size = Vector2(80, 8)
+	r.add_child(b)
+	var v := ColorRect.new()
+	v.name = "V"
+	v.color = Color("ff8fc8")
+	v.position = Vector2(2, 2)
+	v.size = Vector2(0, 4)
+	b.add_child(v)
+	w._hud.add_child(r)
+	return r
+
+
 func _atualizar_interacao() -> void:
+	_atualizar_rotulos()
 	_perto = {}
 	if w.batalha != null and w.batalha.ativa:
 		return
@@ -238,5 +338,5 @@ func interativo() -> Dictionary:
 	var s: Dictionary = _perto
 	var nome: String = GameData.faun(s["id"])["nome"]
 	return {"id": "lutar_selvagem", "pos": s["a"].position, "raio": 9999.0,
-		"rotulo": "Lutar: %s Nv %d" % [nome, int(s["nivel"])],
-		"acao": func(): w.iniciar_batalha(s["a"], s)}
+		"rotulo": "Aproximar: %s Nv %d (%s)" % [nome, int(s["nivel"]), info_pers(s["pers"])["nome"]],
+		"acao": func(): MenuAproximacao.abrir(w, s)}

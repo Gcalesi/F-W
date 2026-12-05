@@ -30,6 +30,7 @@ var toque: TouchControls
 var projetar: Callable   # mundo 2,5D: ponto do mundo → tela
 var batalha: BatalhaCampo        # luta no mapa em andamento (ou null)
 var selvagens: SelvagensMapa     # Fauns selvagens andando pelos biomas
+var chefe: ChefeBioma            # área do chefe do bioma inicial (selo + pedestais)
 var foco_camera := Vector2.INF   # durante a luta a câmera olha entre os lutadores
 
 
@@ -220,6 +221,10 @@ func _seguir(dt: float) -> void:
 func _interativo_proximo() -> Dictionary:
 	var melhor := {}
 	var md := INF
+	if chefe:
+		var cv := chefe.interativo()
+		if not cv.is_empty():
+			return cv
 	if selvagens:
 		var sv := selvagens.interativo()
 		if not sv.is_empty():

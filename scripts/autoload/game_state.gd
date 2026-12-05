@@ -34,6 +34,11 @@ var biomas_liberados: Array = []   # vazio = ainda não escolheu (tudo aberto); 
 var zona_atual := ""           # "cidade", id do bioma ou "mar"
 var mundo_gen: WorldGen        # mundo gerado (cache entre cenas)
 var rng := RandomNumberGenerator.new()
+# ---------- demo: vínculo, itens, missões do bioma ----------
+var itens := {}                 # petisco, fruta, presente, carta
+var missoes := {}               # amizade, captura_combate, selo, chefe -> bool
+var selo_ordem: Array = []      # pedestais ativados (puzzle)
+var lutas := 0                  # quantas lutas no mapa (a 1ª ensina)
 
 var _modais := 0
 var _fechou_ms := 0
@@ -65,6 +70,8 @@ func _ready() -> void:
 		add_child(load("res://tools/congelar_mapa.gd").new())
 	if "--mundo-previa" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/mundo_previa.gd").new())
+	if "--demo-teste" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/demo_test.gd").new())
 	if "--autoteste" in OS.get_cmdline_user_args():
 		var t = load("res://tests/play_test.gd").new()
 		t.name = "AutoTeste"
@@ -91,6 +98,10 @@ func nova_aventura() -> void:
 	biomas_liberados = []
 	zona_atual = ""
 	_modais = 0
+	itens = (GameData.cfg("demo", {}).get("itens_iniciais", {"petisco": 5, "fruta": 3, "presente": 1, "carta": 5}) as Dictionary).duplicate()
+	missoes = {}
+	selo_ordem = []
+	lutas = 0
 
 
 func explorador() -> Dictionary:
@@ -139,11 +150,16 @@ func resultado_batalha(venceu: bool, lutador: String, nivel_selvagem: int) -> Di
 	var vb := float(Progressao.cfg("vinculo_por_batalha"))
 	if equipe[0]["id"] == lutador:
 		vb *= 1.0 + float(Progressao.cfg("vinculo_bonus_primeiro"))
-	m["vinculo"] = float(m.get("vinculo", 0.0)) + vb
+	m["vinculo"] = minf(Progressao.VINCULO_MAX, float(m.get("vinculo", 0.0)) + vb)
 	r["vinculo"] = vb
 	if venceu:
-		var xp := Progressao.xp_vitoria(int(m["nivel"]), nivel_selvagem)
+		var xp_base := Progressao.xp_vitoria(int(m["nivel"]), nivel_selvagem)
+		var bonus := Progressao.bonus_xp_vinculo(float(m["vinculo"]))
+		var xp := xp_base * (1.0 + bonus)
 		r["xp"] = xp
+		r["xp_base"] = xp_base
+		r["bonus_vinculo"] = bonus
+		r["vinculo_total"] = float(m["vinculo"])
 		for e in equipe:
 			_ganhar_xp(e, xp if e == m else xp * float(Progressao.cfg("xp_equipe")))
 	r["nivel"] = nivel_de(lutador)
@@ -201,10 +217,14 @@ func avistar(id: String) -> void:
 
 
 ## Registra a captura uma única vez. Retorna false se já estava na equipe.
-func capturar(id: String) -> bool:
+## Recruta o Faun. rota "vinculo": vínculo máximo (carta lançada com 100); rota "combate": vínculo menor.
+## O nível (a força) é o mesmo nas duas rotas.
+func capturar(id: String, rota: String = "combate") -> bool:
 	if _na_equipe(id):
 		return false
-	equipe.append({"id": id, "papel": "Equipe" if missao_concluida else "Primeira captura", "bioma": bioma_id, "nivel": selvagem_nivel, "xp": 0.0, "vinculo": 0.0})
+	var dcfg: Dictionary = GameData.cfg("demo", {})
+	var vinc := float(dcfg.get("vinculo_rota_amizade", 100)) if rota == "vinculo" else float(dcfg.get("vinculo_rota_combate", 20))
+	equipe.append({"id": id, "papel": "Equipe" if missao_concluida else "Primeira captura", "bioma": bioma_id, "nivel": selvagem_nivel, "xp": 0.0, "vinculo": vinc, "rota": rota})
 	faunpedia[id] = {"status": "Capturado", "bioma": bioma_id}
 	missao_concluida = true
 	equipe_mudou.emit()

@@ -30,6 +30,13 @@ var hud: CanvasLayer
 var _h := {}              # elementos do HUD
 var _flutuantes: Array = []
 var mira_mouse := false   # no PC, o mouse aponta a direção dos golpes do Faun
+var chefe := false        # luta de chefe: a equipe entra em sequência
+var tutorial := false     # 1ª luta: ensina a esquiva e o bônus de bioma
+var _tut_esquiva_feita := false
+var _tut_pausa := false
+var aliado_id := ""       # Faun que está lutando agora
+var caidos: Array = []    # ids da equipe que já caíram (chefe)
+var _atores_extra: Array = []
 
 
 class Comb:
@@ -62,8 +69,20 @@ func c(chave: String, padrao = 0.0):
 # =====================================================================
 # início
 # =====================================================================
+## Zona de batalha: um círculo do próprio mapa. Quem está fora não entra nem interfere.
+func raio_zona() -> float:
+	return float(c("raio_arena", 480))
+
+
+func na_zona(p: Vector2, margem := 0.0) -> bool:
+	return ativa and p.distance_to(centro) < raio_zona() + margem
+
+
 func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
 	w = p_w
+	chefe = bool(dados.get("chefe", false))
+	tutorial = Game.lutas == 0 and not chefe
+	Game.lutas += 1
 	cfg = GameData.cfg("batalha_campo", {})
 	_rng.randomize()
 	selvagem_ator = ator_selvagem
@@ -73,8 +92,15 @@ func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
 	Game.selvagem_nivel = int(dados["nivel"])
 	Game.avistar(dados["id"])
 	var bioma: Dictionary = GameData.bioma(dados["bioma"])
-	aliado = _comb(Game.inicial_id, "aliado", w.parceiro, bioma, Game.nivel_de(Game.inicial_id))
-	selvagem = _comb(dados["id"], "selvagem", ator_selvagem, bioma, int(dados["nivel"]))
+	aliado_id = Game.inicial_id
+	aliado = _comb(aliado_id, "aliado", w.parceiro, bioma, Game.nivel_de(aliado_id))
+	selvagem = _comb(dados["id"], "boss" if chefe else "selvagem", ator_selvagem, bioma, int(dados["nivel"]))
+	selvagem.lado = "selvagem"
+	if chefe:
+		var mv := float(GameData.cfg("demo", {}).get("chefe", {}).get("mult_vida", 3.0))
+		selvagem.f.vida_max = int(round(selvagem.f.vida_max * mv))
+		selvagem.f.vida = selvagem.f.vida_max
+		selvagem.f.nome = String(dados.get("nome_chefe", selvagem.f.nome))
 	# separa os dois: o Faun à frente do explorador, o selvagem a uma distância de luta
 	var eixo: Vector2 = ator_selvagem.position - w.jogador.position
 	if eixo.length() < 1.0:
@@ -99,9 +125,39 @@ func iniciar(p_w, ator_selvagem: Actor, dados: Dictionary) -> void:
 	camada.add_child(_decal)
 	mira_mouse = not Game.toque()
 	_montar_hud()
-	_mensagem("%s selvagem, nível %d!" % [selvagem.f.nome, selvagem.f.nivel], UIKit.DOURADO)
+	if chefe:
+		_mensagem("Chefe: %s, nível %d!" % [selvagem.f.nome, selvagem.f.nivel], Color("ff9cf2"), 30)
+	else:
+		_mensagem("%s selvagem, nível %d!" % [selvagem.f.nome, selvagem.f.nivel], UIKit.DOURADO)
 	selvagem.estado = "recupera"
 	selvagem.t = 1.0  # um respiro antes do primeiro golpe
+	_anunciar_bonus_bioma(bioma)
+	if tutorial:
+		selvagem.t = 1.6
+		_dica("Primeira luta! Você controla %s. Mova, ataque e fique de olho no chão:\na marca VERMELHA mostra onde o golpe do inimigo vai cair." % aliado.f.nome, 4.5)
+
+
+## Vantagem ambiental: só o bioma dá bônus (elementos não têm vantagem entre si).
+func _anunciar_bonus_bioma(bioma: Dictionary) -> void:
+	var linhas: Array = []
+	for k in [aliado, selvagem]:
+		if k.f.bonus.is_empty():
+			continue
+		var partes: Array = []
+		for at in k.f.bonus:
+			partes.append("+%d %s" % [int(k.f.bonus[at]), {"ataque": "Ataque", "defesa": "Defesa", "vida": "Vida"}.get(at, at)])
+		linhas.append("%s está em casa (%s): %s" % [k.f.nome, bioma.get("nome", ""), ", ".join(partes)])
+	if linhas.is_empty():
+		if tutorial:
+			linhas.append("Nenhum dos dois é do elemento deste bioma: sem bônus de bioma aqui.")
+		else:
+			return
+	var txt := "Bônus de bioma: " + " · ".join(linhas)
+	if tutorial:
+		txt += "\nLutar no bioma do seu elemento deixa o Faun mais forte. Elementos não têm vantagem entre si."
+	await get_tree().create_timer(4.8 if tutorial else 1.6).timeout
+	if ativa:
+		_dica(txt, 5.0)
 
 
 func _comb(id: String, lado: String, a: Actor, bioma: Dictionary, nivel: int) -> Comb:
@@ -312,6 +368,8 @@ func acao(tipo: String, i: int = 0) -> void:
 func _esquivar(k: Comb) -> void:
 	if not (k.estado == "livre" or k.estado == "recupera"):
 		return
+	if _tut_pausa:
+		_fim_tut_esquiva(true)
 	var custo := float(c("custo_esquiva", 25))
 	if k.est < custo:
 		_sem_folego(k)
@@ -328,6 +386,16 @@ func _esquivar(k: Comb) -> void:
 	k.invul = float(c("esquiva_invul_s", 0.32))
 	k.a.pular()
 	_rastro(k)
+
+
+func _fim_tut_esquiva(desviou: bool) -> void:
+	_tut_pausa = false
+	_tut_esquiva_feita = true
+	Engine.time_scale = 1.0
+	if desviou:
+		_dica("Isso! A esquiva deixa o Faun invulnerável por um instante.\nDepois do golpe o inimigo fica parado: é a hora de contra-atacar.", 4.0, Color("8ff0ff"))
+	else:
+		_dica("Ai! Da próxima vez, esquive quando a marca vermelha aparecer.", 3.0, Color("ff8d8d"))
 
 
 func _gastar(k: Comb, v: float) -> void:
@@ -388,6 +456,10 @@ func _tentar_golpe(k: Comb, g: Dictionary, chave: String, esp: bool) -> bool:
 	elif k.lado == "selvagem":
 		k.t = float(c("aviso_selvagem_s", 0.75)) * (1.25 if esp else 1.0)
 		_aviso(k)
+		if tutorial and not _tut_esquiva_feita:
+			_tut_pausa = true
+			Engine.time_scale = 0.3
+			_dica("ESQUIVE AGORA! %s" % ("Clique direito ou Espaço" if mira_mouse else ("Botão Esquivar" if Game.toque() else "Espaço ou K")), 30.0, Color("ff8d8d"))
 	else:
 		k.t = float(c("preparo_aliado_s", 0.12))
 	_mensagem_golpe(k, g, esp)
@@ -400,6 +472,8 @@ func _alcance(tipo: String) -> float:
 
 
 func _disparar(k: Comb) -> void:
+	if _tut_pausa and k.lado == "selvagem":
+		_fim_tut_esquiva(aliado.invul > 0.0)
 	if k.aviso:
 		k.aviso.queue_free()
 		k.aviso = null
@@ -528,6 +602,9 @@ func _aplicar(k: Comb, alvo: Comb, g: Dictionary) -> void:
 			"ataque":
 				var ign := int(p.get("ignora_def", 0))
 				var dv := maxi(0, alvo.f.defesa() - ign)
+				# ajuste de poder (demo): selvagens e chefes nunca ficam imunes aos golpes do seu Faun
+				if k.lado == "aliado" and bool(GameData.cfg("demo", {}).get("ajuste_poder", true)):
+					dv = mini(dv, maxi(0, f.ataque_atual() - 1))
 				var dano := maxi(int(c("dano_minimo", 0)), f.ataque_atual() - dv) + int(p.get("dano_extra", 0))
 				f.buff_atq_prox = 0
 				_dano(alvo, dano)
@@ -691,7 +768,83 @@ func _checar_fim() -> void:
 	if selvagem.f.vida <= 0:
 		_terminar(true)
 	elif aliado.f.vida <= 0:
-		_terminar(false)
+		if chefe and not _proximos().is_empty():
+			_cair_e_trocar()
+		else:
+			_terminar(false)
+
+
+## Fauns da equipe que ainda podem entrar (chefe).
+func _proximos() -> Array:
+	var r: Array = []
+	for e in Game.equipe:
+		if e["id"] != aliado_id and not (e["id"] in caidos):
+			r.append(e["id"])
+	return r
+
+
+func _cair_e_trocar() -> void:
+	caidos.append(aliado_id)
+	var antigo := aliado
+	antigo.estado = "caido"
+	antigo.dash_vel = 0.0
+	antigo.a.create_tween().tween_property(antigo.a, "modulate", Color(0.6, 0.6, 0.65, 0.0), 0.6)
+	_mensagem("%s caiu! Escolha o próximo Faun." % antigo.f.nome, Color("ff8d8d"), 28)
+	selvagem.estado = "recupera"
+	selvagem.t = 99.0  # o chefe espera a troca
+	if selvagem.aviso:
+		selvagem.aviso.queue_free()
+		selvagem.aviso = null
+	var box := UIKit.vbox(8)
+	box.name = "Troca"
+	var titulo := UIKit.label("Quem entra agora?", 22, UIKit.DOURADO, true)
+	box.add_child(titulo)
+	var linha := UIKit.hbox(12)
+	box.add_child(linha)
+	var primeiro: Button
+	for id in _proximos():
+		var b := UIKit.botao("%s  Nv %d" % [GameData.faun(id)["nome"], Game.nivel_de(id)], 19, Vector2(230, 58))
+		b.pressed.connect(_entrar.bind(id, box))
+		linha.add_child(b)
+		if primeiro == null:
+			primeiro = b
+	hud.get_node("Raiz").add_child(box)
+	box.position = Vector2(640 - 125 * _proximos().size(), 470)
+	if primeiro:
+		primeiro.grab_focus()
+	_h["troca"] = box
+
+
+func _entrar(id: String, box: Control) -> void:
+	box.queue_free()
+	_h.erase("troca")
+	var forma := Game.forma_de(id)
+	var a := Actor.new()
+	var alt := GameData.altura_faun(id, w.altura_parceiro, forma)
+	a.largura_max = alt * 1.45
+	a.espelhar_base = GameData.olha_esquerda(id, forma)
+	a.setup(GameData.tex(AscensaoFX.arte_da_forma(id, forma)), alt)
+	a.position = w.jogador.position + (selvagem.a.position - w.jogador.position).normalized() * 70.0
+	w.mundo.add_child(a)
+	a.definir_prof(w.escala_em(a.position.y))
+	a.pular()
+	_atores_extra.append(a)
+	aliado_id = id
+	aliado = _comb(id, "aliado", a, GameData.bioma(Game.bioma_id), Game.nivel_de(id))
+	_reconstruir_hud_aliado()
+	_mensagem("Vai, %s!" % aliado.f.nome, UIKit.DOURADO, 30)
+	selvagem.t = 1.2
+
+
+func _reconstruir_hud_aliado() -> void:
+	var raiz: Control = hud.get_node("Raiz")
+	(_h["aliado"]["painel"] as Control).queue_free()
+	_h["aliado"] = _painel_lutador(raiz, aliado, Vector2(24, 20), true)
+	for bd in _h.get("botoes", []):
+		(bd["b"] as Control).get_parent().queue_free()
+		break
+	_h["botoes"] = []
+	_montar_botoes(raiz)
 
 
 func _terminar(venceu: bool) -> void:
@@ -706,12 +859,19 @@ func _terminar(venceu: bool) -> void:
 	perdedor.a.create_tween().tween_property(perdedor.a, "modulate", Color(0.75, 0.75, 0.8), 0.4)
 	_mensagem("Vitória!" if venceu else "%s precisa descansar." % aliado.f.nome, UIKit.DOURADO if venceu else Color("ff8d8d"), 40)
 	await get_tree().create_timer(1.0).timeout
-	var res := Game.resultado_batalha(venceu, Game.inicial_id, selvagem.f.nivel)
+	var res := Game.resultado_batalha(venceu, aliado_id, selvagem.f.nivel)
 	if res["forma"] != res["forma_antes"]:
-		var asc := AscensaoFX.tocar(Game.inicial_id, res["forma_antes"], res["forma"])
+		var asc := AscensaoFX.tocar(aliado_id, res["forma_antes"], res["forma"])
 		await asc.terminou
-		w.trocar_forma_parceiro(res["forma"])
+		if aliado_id == Game.inicial_id:
+			w.trocar_forma_parceiro(res["forma"])
 	_mostrar_progresso(res)
+	if venceu and chefe:
+		Game.missoes["chefe"] = true
+		await get_tree().create_timer(3.5).timeout
+		_encerrar()
+		w.vitoria_chefe()
+		return
 	if venceu:
 		_mostrar_convite()
 	else:
@@ -727,12 +887,14 @@ func _mostrar_convite() -> void:
 	var box := UIKit.hbox(18)
 	box.name = "Convite"
 	var nome := selvagem.f.nome
-	var b1 := UIKit.botao("Convidar %s" % nome, 22, Vector2(300, 60))
+	var cartas := int(Game.itens.get("carta", 0))
+	var b1 := UIKit.botao("Lançar carta em %s (%d)" % [nome, cartas], 20, Vector2(330, 60))
+	b1.disabled = cartas <= 0
 	var b2 := UIKit.botao("Deixar ir", 20, Vector2(200, 60))
 	box.add_child(b1)
 	box.add_child(b2)
 	hud.get_node("Raiz").add_child(box)
-	box.position = Vector2(640 - 259, 560)
+	box.position = Vector2(640 - 274, 560)
 	b1.grab_focus()
 	_h["convite"] = box
 	b1.pressed.connect(_convidar)
@@ -756,15 +918,17 @@ func _convidar() -> void:
 	await tw.finished
 	selvagem.a.pular()
 	await get_tree().create_timer(0.4).timeout
-	var primeira := not Game.missao_concluida
-	var novo := Game.capturar(id)
+	Game.itens["carta"] = int(Game.itens.get("carta", 0)) - 1
+	var novo := Game.capturar(id, "combate")
 	await CartaCaptura.revelar(self, id, nome, novo, GameData.bioma(Game.bioma_id).get("nome", ""))
 	w.selvagens.remover(selvagem_ator)
 	_encerrar()
-	if primeira:
-		Game.ir("final")
-	elif novo:
-		w.aviso("%s entrou para a equipe! Agora vocês são %d." % [nome, Game.equipe.size()])
+	if novo:
+		Game.missoes["captura_combate"] = true
+		w.aviso("%s entrou para a equipe pela rota do combate: começa com vínculo baixo (%d), mas com a mesma força (Nv %d)." % [nome, int(GameData.cfg("demo", {}).get("vinculo_rota_combate", 20)), Game.nivel_de(id)])
+	else:
+		w.aviso("Você já tem um %s na equipe." % nome)
+	w.atualizar_missoes()
 
 
 func _fugir() -> void:
@@ -779,6 +943,13 @@ func _fugir() -> void:
 
 func _encerrar() -> void:
 	ativa = false
+	Engine.time_scale = 1.0
+	for a in _atores_extra:
+		if is_instance_valid(a):
+			a.queue_free()
+	_atores_extra.clear()
+	if is_instance_valid(w.parceiro):
+		w.parceiro.modulate = Color.WHITE
 	for pr in _proj:
 		pr["a"].queue_free()
 	_proj.clear()
@@ -802,8 +973,13 @@ func _encerrar() -> void:
 func _mostrar_progresso(res: Dictionary) -> void:
 	var nome := aliado.f.nome
 	var linhas: Array = []
+	if res.has("xp_base"):
+		var m := Game.membro(aliado_id)
+		linhas.append("[color=#ffffff]%s · Nv %d · XP %d/%d[/color]" % [nome, int(res["nivel"]), int(m.get("xp", 0)), int(Progressao.xp_para_subir(int(res["nivel"])))])
 	if int(res["xp"]) > 0:
-		linhas.append("[color=#7fe0ff]+%d XP[/color]" % int(res["xp"]))
+		var bv := float(res.get("bonus_vinculo", 0.0))
+		linhas.append("[color=#7fe0ff]+%d XP[/color]  [color=#9aa]( %d base %s )[/color]" % [int(res["xp"]), int(res.get("xp_base", res["xp"])),
+			("+ [color=#ff8fc8]%d%% do vínculo %d[/color]" % [int(round(bv * 100)), int(res.get("vinculo_total", 0))]) if bv > 0.0 else "sem bônus de vínculo"])
 	if int(res["nivel"]) > int(res["nivel_antes"]):
 		linhas.append("[color=#ffd23f]%s subiu para o nível %d![/color]" % [nome, int(res["nivel"])])
 	if res["forma"] != res["forma_antes"]:
@@ -930,6 +1106,26 @@ func _mensagem(txt: String, cor: Color, tam := 24) -> void:
 	tw.tween_property(l, "modulate:a", 0.0, 0.5)
 
 
+func _dica(txt: String, dur: float, cor := Color("ffe9a8")) -> void:
+	if hud == null or not _h.has("dica"):
+		return
+	var p: PanelContainer = _h["dica"]
+	var l: RichTextLabel = p.get_node("T")
+	l.text = "[center]%s[/center]" % txt
+	l.add_theme_color_override("default_color", cor)
+	p.visible = true
+	p.modulate.a = 1.0
+	if p.has_meta("tw"):
+		var old: Tween = p.get_meta("tw")
+		if old and old.is_valid():
+			old.kill()
+	var tw := p.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_interval(dur)
+	tw.tween_property(p, "modulate:a", 0.0, 0.4)
+	p.set_meta("tw", tw)
+
+
 func _mensagem_golpe(k: Comb, g: Dictionary, esp: bool) -> void:
 	if g == BattleEngine.ATAQUE_BASICO:
 		return
@@ -960,6 +1156,24 @@ func _montar_hud() -> void:
 	msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	raiz.add_child(msg)
 	_h["msg"] = msg
+	var dp := PanelContainer.new()
+	var dst := UIKit.painel_jogo(UIKit.DOURADO)
+	dst.content_margin_left = 18
+	dst.content_margin_right = 18
+	dst.content_margin_top = 10
+	dst.content_margin_bottom = 10
+	dp.add_theme_stylebox_override("panel", dst)
+	dp.position = Vector2(250, 205)
+	dp.custom_minimum_size = Vector2(720, 0)
+	dp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dl := UIKit.rich("", 20)
+	dl.name = "T"
+	dl.custom_minimum_size = Vector2(684, 0)
+	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dp.add_child(dl)
+	dp.visible = false
+	raiz.add_child(dp)
+	_h["dica"] = dp
 	_montar_botoes(raiz)
 	raiz.modulate.a = 0.0
 	raiz.create_tween().tween_property(raiz, "modulate:a", 1.0, 0.3)
